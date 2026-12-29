@@ -105,6 +105,11 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        MiniStat("Income", "+${Money.format(state.incomeMinor, symbol)}")
+                        MiniStat("Balance", Money.formatSigned(state.netMinor, symbol))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                         MiniStat("Entries", state.count.toString())
                         MiniStat(
                             "Avg/active day",

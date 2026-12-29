@@ -122,7 +122,9 @@ fun HomeScreen(
             item {
                 MonthSummary(
                     month = state.month,
+                    incomeMinor = state.incomeMinor,
                     totalMinor = state.totalMinor,
+                    netMinor = state.netMinor,
                     todayMinor = state.todayTotalMinor,
                     count = state.count,
                     symbol = symbol,
@@ -158,7 +160,7 @@ fun HomeScreen(
 
             grouped.forEach { (epochDay, dayExpenses) ->
                 item(key = "header-$epochDay") {
-                    DayHeader(epochDay = epochDay, dayTotalMinor = dayExpenses.sumOf { it.amountMinor }, symbol = symbol)
+                    DayHeader(epochDay = epochDay, dayExpenses = dayExpenses, symbol = symbol)
                 }
                 items(dayExpenses, key = { it.id }) { expense ->
                     ExpenseRow(
@@ -179,7 +181,9 @@ fun HomeScreen(
 @Composable
 private fun MonthSummary(
     month: YearMonth,
+    incomeMinor: Long,
     totalMinor: Long,
+    netMinor: Long,
     todayMinor: Long,
     count: Int,
     symbol: String,
@@ -218,10 +222,13 @@ private fun MonthSummary(
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
             Text(
-                text = Money.format(totalMinor, symbol),
+                text = "Balance",
+                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                style = MaterialTheme.typography.labelMedium
+            )
+            Text(
+                text = Money.formatSigned(netMinor, symbol),
                 color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold
@@ -229,7 +236,12 @@ private fun MonthSummary(
 
             Spacer(Modifier.height(12.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                StatPill(label = "Income", value = "+${Money.format(incomeMinor, symbol)}")
+                StatPill(label = "Expense", value = Money.format(totalMinor, symbol))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 StatPill(label = "Today", value = Money.format(todayMinor, symbol))
                 StatPill(label = "Entries", value = count.toString())
             }
@@ -307,9 +319,11 @@ private fun CategoryBreakdown(
 }
 
 @Composable
-private fun DayHeader(epochDay: Long, dayTotalMinor: Long, symbol: String) {
+private fun DayHeader(epochDay: Long, dayExpenses: List<Expense>, symbol: String) {
     val date = LocalDate.ofEpochDay(epochDay)
     val today = LocalDate.now()
+    val incomeMinor = dayExpenses.filter { it.isIncome }.sumOf { it.amountMinor }
+    val expenseMinor = dayExpenses.filter { !it.isIncome }.sumOf { it.amountMinor }
     val label = when {
         date == today -> "Today"
         date == today.minusDays(1) -> "Yesterday"
@@ -327,8 +341,17 @@ private fun DayHeader(epochDay: Long, dayTotalMinor: Long, symbol: String) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (incomeMinor > 0L) {
+            Text(
+                text = "+${Money.format(incomeMinor, symbol)}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(10.dp))
+        }
         Text(
-            text = Money.format(dayTotalMinor, symbol),
+            text = Money.format(expenseMinor, symbol),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -365,26 +388,35 @@ private fun ExpenseRow(
                 Text(emoji, fontSize = 17.sp)
             }
             Spacer(Modifier.width(12.dp))
+            val subtitle = listOf(expense.note, expense.description)
+                .filter { it.isNotBlank() }
+                .joinToString(" \u2022 ")
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = categoryName,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )
-                if (expense.note.isNotBlank()) {
+                if (subtitle.isNotBlank()) {
                     Text(
-                        text = expense.note,
+                        text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
             Text(
-                text = Money.format(expense.amountMinor, symbol),
+                text = if (expense.isIncome) {
+                    "+${Money.format(expense.amountMinor, symbol)}"
+                } else {
+                    Money.format(expense.amountMinor, symbol)
+                },
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = if (expense.isIncome) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface
             )
         }
     }

@@ -11,3 +11,8 @@ captures/
 *.aab
 .kotlin/
 
+# Personal finance exports - never commit these
+*.xls
+day-to-day-expenses-export*.csv
+daytoday-expenses-import*.csv
+daytoday-backup-*.zip

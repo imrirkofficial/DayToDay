@@ -76,7 +76,8 @@ fun SearchScreen(
 
     var pickerTarget by remember { mutableStateOf<String?>(null) }
 
-    val total = results.sumOf { it.amountMinor }
+    val expenseTotal = results.filter { !it.isIncome }.sumOf { it.amountMinor }
+    val incomeTotal = results.filter { it.isIncome }.sumOf { it.amountMinor }
 
     Scaffold(
         topBar = {
@@ -174,11 +175,21 @@ fun SearchScreen(
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        Text(
-                            Money.format(total, symbol),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            if (incomeTotal > 0L) {
+                                Text(
+                                    "Income +${Money.format(incomeTotal, symbol)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                "Expense ${Money.format(expenseTotal, symbol)}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -288,20 +299,30 @@ private fun ResultRow(
                 Text(emoji, fontSize = 15.sp)
             }
             Spacer(Modifier.width(10.dp))
+            val subtitle = listOf(
+                LocalDate.ofEpochDay(expense.dateEpochDay).format(shortDate),
+                expense.note,
+                expense.description.replace("\n", " ")
+            ).filter { it.isNotBlank() }.joinToString(" \u2022 ")
             Column(modifier = Modifier.weight(1f)) {
                 Text(categoryName, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    text = LocalDate.ofEpochDay(expense.dateEpochDay).format(shortDate) +
-                        if (expense.note.isNotBlank()) " \u2022 ${expense.note}" else "",
+                    text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
             }
             Text(
-                Money.format(expense.amountMinor, symbol),
+                text = if (expense.isIncome) {
+                    "+${Money.format(expense.amountMinor, symbol)}"
+                } else {
+                    Money.format(expense.amountMinor, symbol)
+                },
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = if (expense.isIncome) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface
             )
         }
     }

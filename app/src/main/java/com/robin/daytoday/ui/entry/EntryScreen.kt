@@ -75,7 +75,14 @@ fun EntryScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (state.isEditing) "Edit expense" else "New expense")
+                    Text(
+                        when {
+                            state.isEditing && state.isIncome -> "Edit income"
+                            state.isEditing -> "Edit expense"
+                            state.isIncome -> "New income"
+                            else -> "New expense"
+                        }
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -148,6 +155,19 @@ fun EntryScreen(
                 }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !state.isIncome,
+                    onClick = { viewModel.onTypeChange(false) },
+                    label = { Text("Expense") }
+                )
+                FilterChip(
+                    selected = state.isIncome,
+                    onClick = { viewModel.onTypeChange(true) },
+                    label = { Text("Income") }
+                )
+            }
+
             Text("Category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
             FlowRow(
@@ -175,10 +195,19 @@ fun EntryScreen(
             OutlinedTextField(
                 value = state.note,
                 onValueChange = viewModel::onNoteChange,
-                label = { Text("Note (optional)") },
+                label = { Text("Purpose / note (optional)") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = false,
                 maxLines = 3
+            )
+
+            OutlinedTextField(
+                value = state.description,
+                onValueChange = viewModel::onDescriptionChange,
+                label = { Text("Details (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = false,
+                maxLines = 4
             )
 
             state.error?.let { message ->
@@ -198,7 +227,13 @@ fun EntryScreen(
                     .height(52.dp),
                 enabled = !state.loading
             ) {
-                Text(if (state.isEditing) "Save changes" else "Add expense")
+                Text(
+                    when {
+                        state.isEditing -> "Save changes"
+                        state.isIncome -> "Add income"
+                        else -> "Add expense"
+                    }
+                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -235,7 +270,7 @@ fun EntryScreen(
     if (showDeleteConfirm) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete this expense?") },
+            title = { Text("Delete this entry?") },
             text = { Text("This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {

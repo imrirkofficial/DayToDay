@@ -1,8 +1,18 @@
 package com.robin.daytoday.data
 
+import com.robin.daytoday.util.DayToDayCsvImport
+import com.robin.daytoday.util.ImportCategoryStyle
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.min
+
+data class ImportResult(
+    val imported: Int,
+    val alreadyImported: Boolean,
+    val categoriesAdded: Int,
+    val batch: String
+)
 
 class ExpenseRepository(
     private val expenseDao: ExpenseDao,
@@ -37,6 +47,69 @@ class ExpenseRepository(
     suspend fun delete(expense: Expense) = expenseDao.delete(expense)
 
     suspend fun deleteAllExpenses() = expenseDao.deleteAll()
+
+    /**
+     * Imports a CSV created by `tools/convert_day_to_day_xls.py` (or DayToDay's
+     * own export). Categories are created on demand; re-importing the exact same
+     * file is skipped using a hash of the CSV text stored on every inserted row.
+     */
+    suspend fun importDayToDayCsv(csvText: String): ImportResult {
+        val rows = DayToDayCsvImport.parse(csvText)
+        val batch = DayToDayCsvImport.batchId(csvText)
+        if (expenseDao.countByImportBatch(batch) > 0) {
+            return ImportResult(0, alreadyImported = true, categoriesAdded = 0, batch = batch)
+        }
+
+        val existing = categoryDao.getAllOnce()
+            .associateBy { it.name.trim().lowercase(Locale.ROOT) }
+            .toMutableMap()
+        val categoryIds = HashMap<String, Long>()
+        var categoriesAdded = 0
+
+        rows.map { it.category }.distinctBy { it.trim().lowercase(Locale.ROOT) }.forEach { name ->
+            val trimmed = name.trim()
+            val key = trimmed.lowercase(Locale.ROOT)
+            val known = existing[key]
+            if (known != null) {
+                categoryIds[key] = known.id
+            } else {
+                val category = Category(
+                    name = trimmed,
+                    colorArgb = ImportCategoryStyle.colorFor(trimmed),
+                    emoji = ImportCategoryStyle.emojiFor(trimmed),
+                    isDefault = false
+                )
+                val id = categoryDao.insert(category)
+                existing[key] = category.copy(id = id)
+                categoryIds[key] = id
+                categoriesAdded++
+            }
+        }
+
+        // Earlier rows in the file become slightly newer timestamps so the home
+        // list keeps the original (newest first) order for entries on the same day.
+        val baseTime = System.currentTimeMillis()
+        val imported = rows.mapIndexed { index, row ->
+            Expense(
+                amountMinor = row.amountMinor,
+                categoryId = categoryIds.getValue(row.category.trim().lowercase(Locale.ROOT)),
+                note = row.purpose,
+                dateEpochDay = row.date.toEpochDay(),
+                createdAt = baseTime - index,
+                isIncome = row.isIncome,
+                description = row.description,
+                account = row.account,
+                importBatch = batch
+            )
+        }
+        expenseDao.insertAll(imported)
+        return ImportResult(
+            imported = imported.size,
+            alreadyImported = false,
+            categoriesAdded = categoriesAdded,
+            batch = batch
+        )
+    }
 
     // -------------------------------------------------------------- categories
 

@@ -19,6 +19,12 @@ object Money {
         return "$symbol${formatter.format(major)}"
     }
 
+    fun formatSigned(amountMinor: Long, symbol: String): String = when {
+        amountMinor < 0L -> "-${format(-amountMinor, symbol)}"
+        amountMinor > 0L -> "+${format(amountMinor, symbol)}"
+        else -> format(0L, symbol)
+    }
+
     fun formatPlain(amountMinor: Long): String {
         val major = amountMinor / 100.0
         val formatter = NumberFormat.getNumberInstance(Locale.US).apply {

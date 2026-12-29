@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -94,6 +95,12 @@ fun SettingsScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) viewModel.restore(context, uri)
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.importCsv(context, uri)
     }
 
     val backupFileName = remember {
@@ -219,6 +226,60 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
+                SectionTitle("Data")
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column {
+                        SettingRow(
+                            icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                            title = "Import Day to Day Expenses CSV",
+                            subtitle = "Categories auto-created; re-importing same file is skipped",
+                            actionLabel = "Import",
+                            onAction = { importLauncher.launch(arrayOf("*/*")) }
+                        )
+                        SettingRow(
+                            icon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
+                            title = "Export transactions as CSV",
+                            actionLabel = "Export",
+                            onAction = { viewModel.exportCsv(context) }
+                        )
+                        SettingRow(
+                            icon = { Icon(Icons.Default.CloudUpload, contentDescription = null) },
+                            title = "Backup database",
+                            subtitle = "Save to Drive, SD card or storage",
+                            actionLabel = "Backup",
+                            onAction = { backupLauncher.launch(backupFileName) }
+                        )
+                        SettingRow(
+                            icon = { Icon(Icons.Default.Restore, contentDescription = null) },
+                            title = "Restore from backup",
+                            subtitle = "App restarts after restoring",
+                            actionLabel = "Restore",
+                            onAction = {
+                                restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                            }
+                        )
+                        SettingRow(
+                            icon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            title = "Delete all transactions",
+                            titleColor = MaterialTheme.colorScheme.error,
+                            actionLabel = "Delete",
+                            actionColor = MaterialTheme.colorScheme.error,
+                            onAction = { showClearConfirm = true }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
                 SectionTitle("Categories")
                 Card(
                     colors = CardDefaults.cardColors(
@@ -261,56 +322,9 @@ fun SettingsScreen(
                     Text("Add category")
                 }
 
-                Spacer(Modifier.height(2.dp))
-                SectionTitle("Data")
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column {
-                        SettingRow(
-                            icon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
-                            title = "Export expenses as CSV",
-                            actionLabel = "Export",
-                            onAction = { viewModel.exportCsv(context) }
-                        )
-                        SettingRow(
-                            icon = { Icon(Icons.Default.CloudUpload, contentDescription = null) },
-                            title = "Backup database",
-                            subtitle = "Save to Drive, SD card or storage",
-                            actionLabel = "Backup",
-                            onAction = { backupLauncher.launch(backupFileName) }
-                        )
-                        SettingRow(
-                            icon = { Icon(Icons.Default.Restore, contentDescription = null) },
-                            title = "Restore from backup",
-                            subtitle = "App restarts after restoring",
-                            actionLabel = "Restore",
-                            onAction = {
-                                restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
-                            }
-                        )
-                        SettingRow(
-                            icon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            title = "Delete all expenses",
-                            titleColor = MaterialTheme.colorScheme.error,
-                            actionLabel = "Delete",
-                            actionColor = MaterialTheme.colorScheme.error,
-                            onAction = { showClearConfirm = true }
-                        )
-                    }
-                }
-
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v1.1.0",
+                    "Day to Day \u2022 v1.2.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -406,8 +420,8 @@ fun SettingsScreen(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Delete all expenses?") },
-            text = { Text("Every entry will be removed. Categories stay. This cannot be undone.") },
+            title = { Text("Delete all transactions?") },
+            text = { Text("Every expense and income entry will be removed. Categories stay. This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.clearAllData()

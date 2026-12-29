@@ -24,6 +24,7 @@ data class CategoryTotal(val category: Category, val totalMinor: Long)
 data class HomeUiState(
     val month: YearMonth = YearMonth.now(),
     val totalMinor: Long = 0L,
+    val incomeMinor: Long = 0L,
     val todayTotalMinor: Long = 0L,
     val budgetMinor: Long = 0L,
     val count: Int = 0,
@@ -32,6 +33,7 @@ data class HomeUiState(
     val byCategory: List<CategoryTotal> = emptyList(),
     val loading: Boolean = true
 ) {
+    val netMinor: Long get() = incomeMinor - totalMinor
     val budgetRemainingMinor: Long get() = budgetMinor - totalMinor
     val overBudget: Boolean get() = budgetMinor > 0L && totalMinor > budgetMinor
 }
@@ -55,17 +57,19 @@ class HomeViewModel(
             ) { expenses, categories, budget ->
                 val byId = categories.associateBy { it.id }
                 val today = LocalDate.now().toEpochDay()
+                val spending = expenses.filter { !it.isIncome }
                 HomeUiState(
                     month = current,
-                    totalMinor = expenses.sumOf { it.amountMinor },
-                    todayTotalMinor = expenses
+                    totalMinor = spending.sumOf { it.amountMinor },
+                    incomeMinor = expenses.filter { it.isIncome }.sumOf { it.amountMinor },
+                    todayTotalMinor = spending
                         .filter { it.dateEpochDay == today }
                         .sumOf { it.amountMinor },
                     budgetMinor = budget,
                     count = expenses.size,
                     expenses = expenses,
                     categories = byId,
-                    byCategory = expenses
+                    byCategory = spending
                         .groupBy { it.categoryId }
                         .mapNotNull { (id, list) ->
                             byId[id]?.let { category ->

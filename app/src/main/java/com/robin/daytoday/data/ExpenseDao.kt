@@ -25,7 +25,8 @@ interface ExpenseDao {
     @Query(
         "SELECT * FROM expenses WHERE dateEpochDay BETWEEN :fromDay AND :toDay " +
             "AND (:categoryId = -1 OR categoryId = :categoryId) " +
-            "AND (:query = '' OR note LIKE '%' || :query || '%') " +
+            "AND (:query = '' OR note LIKE '%' || :query || '%' " +
+            "OR description LIKE '%' || :query || '%') " +
             "ORDER BY dateEpochDay DESC, createdAt DESC"
     )
     fun search(
@@ -40,6 +41,15 @@ interface ExpenseDao {
 
     @Insert
     suspend fun insert(expense: Expense): Long
+
+    @Insert
+    suspend fun insertAll(expenses: List<Expense>)
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE importBatch = :batch")
+    suspend fun countByImportBatch(batch: String): Int
+
+    @Query("SELECT COUNT(*) FROM expenses")
+    suspend fun countAll(): Int
 
     @Update
     suspend fun update(expense: Expense)

@@ -19,6 +19,8 @@ data class EntryUiState(
     val isEditing: Boolean = false,
     val amountText: String = "",
     val note: String = "",
+    val description: String = "",
+    val isIncome: Boolean = false,
     val categoryId: Long = -1L,
     val date: LocalDate = LocalDate.now(),
     val categories: List<Category> = emptyList(),
@@ -36,16 +38,21 @@ class EntryViewModel(
     private val _state = MutableStateFlow(EntryUiState())
     val state: StateFlow<EntryUiState> = _state.asStateFlow()
 
+    private var existingExpense: Expense? = null
+
     init {
         viewModelScope.launch {
             val categories = repo.categoriesOnce()
             val existing = if (expenseId > 0L) repo.expenseById(expenseId) else null
+            existingExpense = existing
             _state.update {
                 it.copy(
                     categories = categories,
                     isEditing = existing != null,
                     amountText = existing?.let { e -> Money.formatPlain(e.amountMinor) } ?: "",
                     note = existing?.note ?: "",
+                    description = existing?.description ?: "",
+                    isIncome = existing?.isIncome ?: false,
                     categoryId = existing?.categoryId ?: categories.firstOrNull()?.id ?: -1L,
                     date = existing?.let { e -> LocalDate.ofEpochDay(e.dateEpochDay) } ?: LocalDate.now(),
                     loading = false
@@ -64,6 +71,14 @@ class EntryViewModel(
         _state.update { it.copy(note = value.take(120)) }
     }
 
+    fun onDescriptionChange(value: String) {
+        _state.update { it.copy(description = value.take(500)) }
+    }
+
+    fun onTypeChange(income: Boolean) {
+        _state.update { it.copy(isIncome = income, error = null) }
+    }
+
     fun onCategorySelect(id: Long) {
         _state.update { it.copy(categoryId = id, error = null) }
     }
@@ -79,15 +94,27 @@ class EntryViewModel(
             minor <= 0L -> _state.update { it.copy(error = "Enter an amount greater than zero") }
             current.categoryId <= 0L -> _state.update { it.copy(error = "Pick a category") }
             else -> viewModelScope.launch {
-                repo.save(
-                    Expense(
-                        id = if (current.isEditing) expenseId else 0L,
+                val original = existingExpense
+                val entry = if (original != null) {
+                    original.copy(
                         amountMinor = minor,
                         categoryId = current.categoryId,
                         note = current.note.trim(),
+                        description = current.description.trim(),
+                        isIncome = current.isIncome,
                         dateEpochDay = current.date.toEpochDay()
                     )
-                )
+                } else {
+                    Expense(
+                        amountMinor = minor,
+                        categoryId = current.categoryId,
+                        note = current.note.trim(),
+                        description = current.description.trim(),
+                        isIncome = current.isIncome,
+                        dateEpochDay = current.date.toEpochDay()
+                    )
+                }
+                repo.save(entry)
                 _state.update { it.copy(saved = true) }
             }
         }

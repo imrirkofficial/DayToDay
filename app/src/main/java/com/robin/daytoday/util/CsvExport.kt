@@ -14,7 +14,7 @@ object CsvExport {
     private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
 
     /**
-     * Writes every expense to a UTF-8 CSV file inside the cache directory and
+     * Writes every transaction to a UTF-8 CSV file inside the cache directory and
      * returns a share intent for it. No storage permission is required.
      */
     fun buildShareIntent(
@@ -28,14 +28,27 @@ object CsvExport {
 
         file.bufferedWriter(Charsets.UTF_8).use { out ->
             out.write("\uFEFF") // BOM so Excel opens UTF-8 correctly
-            out.write("Date,Category,Amount,Note\n")
-            expenses.sortedBy { it.dateEpochDay }.forEach { expense ->
-                val date = LocalDate.ofEpochDay(expense.dateEpochDay).toString()
-                val category = byId[expense.categoryId]?.name ?: "Unknown"
-                val amount = Money.formatPlain(expense.amountMinor)
-                val note = expense.note.replace("\"", "\"\"").replace("\n", " ")
-                out.write("$date,\"$category\",$amount,\"$note\"\n")
-            }
+            out.write("Date,Type,Category,Amount,Purpose,Description,Account\n")
+            expenses
+                .sortedWith(compareBy<Expense> { it.dateEpochDay }.thenBy { it.createdAt })
+                .forEach { expense ->
+                    val date = LocalDate.ofEpochDay(expense.dateEpochDay).toString()
+                    val type = if (expense.isIncome) "Income" else "Expense"
+                    val category = byId[expense.categoryId]?.name ?: "Unknown"
+                    val amount = Money.formatPlain(expense.amountMinor)
+                    out.write(
+                        listOf(
+                            date,
+                            type,
+                            category,
+                            amount,
+                            expense.note,
+                            expense.description,
+                            expense.account
+                        ).joinToString(",") { csvField(it) }
+                    )
+                    out.write("\n")
+                }
         }
 
         val uri = FileProvider.getUriForFile(
@@ -51,7 +64,9 @@ object CsvExport {
                 putExtra(Intent.EXTRA_SUBJECT, "Day to Day export")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             },
-            "Export expenses"
+            "Export transactions"
         )
     }
+
+    private fun csvField(value: String): String = "\"${value.replace("\"", "\"\"")}\""
 }

@@ -18,13 +18,16 @@ import java.time.YearMonth
 data class StatsUiState(
     val month: YearMonth = YearMonth.now(),
     val totalMinor: Long = 0L,
+    val incomeMinor: Long = 0L,
     val count: Int = 0,
     val averagePerActiveDayMinor: Long = 0L,
     val highestDay: Pair<Long, Long>? = null,
     val byCategory: List<CategoryTotal> = emptyList(),
     val dailyTotals: List<Pair<Int, Long>> = emptyList(),
     val loading: Boolean = true
-)
+) {
+    val netMinor: Long get() = incomeMinor - totalMinor
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
@@ -40,19 +43,22 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                 repo.observeCategories()
             ) { expenses, categories ->
                 val byId = categories.associateBy { it.id }
-                val daily = expenses
+                val spending = expenses.filter { !it.isIncome }
+                val daily = spending
                     .groupBy { it.dateEpochDay }
                     .map { (day, list) -> day to list.sumOf { e -> e.amountMinor } }
                     .sortedByDescending { it.second }
+                val spentMinor = spending.sumOf { it.amountMinor }
 
                 StatsUiState(
                     month = current,
-                    totalMinor = expenses.sumOf { it.amountMinor },
+                    totalMinor = spentMinor,
+                    incomeMinor = expenses.filter { it.isIncome }.sumOf { it.amountMinor },
                     count = expenses.size,
                     averagePerActiveDayMinor = if (daily.isEmpty()) 0L
-                    else expenses.sumOf { it.amountMinor } / daily.size,
+                    else spentMinor / daily.size,
                     highestDay = daily.firstOrNull(),
-                    byCategory = expenses
+                    byCategory = spending
                         .groupBy { it.categoryId }
                         .mapNotNull { (id, list) ->
                             byId[id]?.let { c -> CategoryTotal(c, list.sumOf { it.amountMinor }) }

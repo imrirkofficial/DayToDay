@@ -112,6 +112,33 @@ class SettingsViewModel(
         }
     }
 
+    fun importCsv(context: Context, uri: Uri) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _busy.value = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = appContext.contentResolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() }
+                        ?: error("Could not open the selected file")
+                    repo.importDayToDayCsv(text)
+                }
+            }
+            _busy.value = false
+            _message.value = result.fold(
+                onSuccess = { outcome ->
+                    if (outcome.alreadyImported) {
+                        "This file was already imported earlier"
+                    } else {
+                        "Imported ${outcome.imported} entries and added ${outcome.categoriesAdded} categories"
+                    }
+                },
+                onFailure = { "Import failed: ${it.message ?: "unknown error"}" }
+            )
+        }
+    }
+
     fun consumeMessage() {
         _message.value = null
     }
