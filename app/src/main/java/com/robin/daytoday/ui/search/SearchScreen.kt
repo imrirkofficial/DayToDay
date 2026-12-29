@@ -2,11 +2,13 @@ package com.robin.daytoday.ui.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -50,17 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.data.Expense
-import com.robin.daytoday.util.Money
+import com.robin.daytoday.util.LocalStrings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val shortDate = DateTimeFormatter.ofPattern("dd MMM yy", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -73,6 +75,10 @@ fun SearchScreen(
     val filters by viewModel.filters.collectAsState()
     val results by viewModel.results.collectAsState()
     val categories by viewModel.categories.collectAsState()
+    val accounts by viewModel.accounts.collectAsState()
+    val s = LocalStrings.current
+    val today = LocalDate.now()
+    val categoryById = remember(categories) { categories.associateBy { it.id } }
 
     var pickerTarget by remember { mutableStateOf<String?>(null) }
 
@@ -82,10 +88,10 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Search & filter") },
+                title = { Text(s.tr("Search & filter")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.tr("Back"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -95,123 +101,206 @@ fun SearchScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = filters.query,
-                    onValueChange = viewModel::setQuery,
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search notes") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (filters.query.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.setQuery("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "filters") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = filters.query,
+                        onValueChange = viewModel::setQuery,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(s.tr("Search notes, category, account")) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (filters.query.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.setQuery("") }) {
+                                    Icon(Icons.Default.Close, contentDescription = s.tr("Clear"))
+                                }
                             }
+                        },
+                        singleLine = true
+                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RangePreset.entries.forEach { preset ->
+                            FilterChip(
+                                selected = filters.preset == preset,
+                                onClick = { viewModel.applyPreset(preset) },
+                                label = { Text(s.tr(preset.label)) }
+                            )
                         }
-                    },
-                    singleLine = true
-                )
+                    }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    RangePreset.entries.forEach { preset ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateButton(
+                            label = s.tr("From"),
+                            dateText = s.dateShort(filters.from),
+                            modifier = Modifier.weight(1f)
+                        ) { pickerTarget = "from" }
+                        DateButton(
+                            label = s.tr("To"),
+                            dateText = s.dateShort(filters.to),
+                            modifier = Modifier.weight(1f)
+                        ) { pickerTarget = "to" }
+                    }
+
+                    FilterLabel(s.tr("Type"))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         FilterChip(
-                            selected = filters.preset == preset,
-                            onClick = { viewModel.applyPreset(preset) },
-                            label = { Text(preset.label) }
+                            selected = filters.type == -1,
+                            onClick = { viewModel.setType(-1) },
+                            label = { Text(s.tr("All")) }
+                        )
+                        FilterChip(
+                            selected = filters.type == 0,
+                            onClick = { viewModel.setType(0) },
+                            label = { Text(s.tr("Expense")) }
+                        )
+                        FilterChip(
+                            selected = filters.type == 1,
+                            onClick = { viewModel.setType(1) },
+                            label = { Text(s.tr("Income")) }
                         )
                     }
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DateButton(
-                        label = "From",
-                        date = filters.from,
-                        modifier = Modifier.weight(1f)
-                    ) { pickerTarget = "from" }
-                    DateButton(
-                        label = "To",
-                        date = filters.to,
-                        modifier = Modifier.weight(1f)
-                    ) { pickerTarget = "to" }
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = filters.categoryId == -1L,
-                        onClick = { viewModel.setCategory(-1L) },
-                        label = { Text("All") }
-                    )
-                    categories.forEach { category ->
-                        FilterChip(
-                            selected = filters.categoryId == category.id,
-                            onClick = { viewModel.setCategory(category.id) },
-                            label = { Text("${category.emoji} ${category.name}") }
+                    FilterLabel(s.tr("Amount range"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = filters.minText,
+                            onValueChange = viewModel::setMinAmount,
+                            label = { Text(s.tr("Min amount")) },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = filters.maxText,
+                            onValueChange = viewModel::setMaxAmount,
+                            label = { Text(s.tr("Max amount")) },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true
                         )
                     }
-                }
 
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
+                    FilterLabel(s.tr("Accounts"))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = filters.account.isEmpty(),
+                            onClick = { viewModel.setAccount("") },
+                            label = { Text(s.tr("All accounts")) }
+                        )
+                        accounts.forEach { account ->
+                            FilterChip(
+                                selected = filters.account == account,
+                                onClick = { viewModel.setAccount(account) },
+                                label = { Text(account) }
+                            )
+                        }
+                    }
+
+                    FilterLabel(s.tr("Category"))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            "${results.size} result${if (results.size == 1) "" else "s"}",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium
+                        FilterChip(
+                            selected = filters.categoryId == -1L,
+                            onClick = { viewModel.setCategory(-1L) },
+                            label = { Text(s.tr("All")) }
                         )
-                        Column(horizontalAlignment = Alignment.End) {
-                            if (incomeTotal > 0L) {
+                        categories.forEach { category ->
+                            FilterChip(
+                                selected = filters.categoryId == category.id,
+                                onClick = { viewModel.setCategory(category.id) },
+                                label = { Text("${category.emoji} ${category.name}") }
+                            )
+                        }
+                    }
+
+                    if (!filters.isDefault || filters.preset != RangePreset.THIS_MONTH) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = viewModel::resetFilters) {
+                                Text(s.tr("Reset"))
+                            }
+                        }
+                    }
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                s.resultsCount(results.size),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                if (incomeTotal > 0L) {
+                                    Text(
+                                        s.incomePlus(s.money(incomeTotal, symbol)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                                 Text(
-                                    "Income +${Money.format(incomeTotal, symbol)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
+                                    s.expenseAmount(s.money(expenseTotal, symbol)),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
-                            Text(
-                                "Expense ${Money.format(expenseTotal, symbol)}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            if (results.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        s.tr("No results found"),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 32.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
                 items(results, key = { it.id }) { expense ->
+                    val category = categoryById[expense.categoryId]
                     ResultRow(
                         expense = expense,
-                        categoryName = categories.firstOrNull { it.id == expense.categoryId }?.name
-                            ?: "Unknown",
-                        categoryColor = categories.firstOrNull { it.id == expense.categoryId }
-                            ?.let { Color(it.colorArgb) } ?: MaterialTheme.colorScheme.outline,
-                        emoji = categories.firstOrNull { it.id == expense.categoryId }?.emoji ?: "\u2022",
+                        categoryName = category?.name ?: s.tr("Unknown"),
+                        categoryColor = category?.let { Color(it.colorArgb) }
+                            ?: MaterialTheme.colorScheme.outline,
+                        emoji = category?.emoji ?: "\u2022",
                         symbol = symbol,
+                        modifier = Modifier.padding(horizontal = 16.dp),
                         onClick = { onExpenseClick(expense.id) }
                     )
                 }
@@ -234,10 +323,10 @@ fun SearchScreen(
                         if (target == "from") viewModel.setFrom(date) else viewModel.setTo(date)
                     }
                     pickerTarget = null
-                }) { Text("OK") }
+                }) { Text(s.tr("OK")) }
             },
             dismissButton = {
-                TextButton(onClick = { pickerTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { pickerTarget = null }) { Text(s.tr("Cancel")) }
             }
         ) {
             DatePicker(state = pickerState)
@@ -246,9 +335,18 @@ fun SearchScreen(
 }
 
 @Composable
+private fun FilterLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
+@Composable
 private fun DateButton(
     label: String,
-    date: LocalDate,
+    dateText: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -265,7 +363,7 @@ private fun DateButton(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(date.format(shortDate), style = MaterialTheme.typography.bodyMedium)
+            Text(dateText, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -277,10 +375,12 @@ private fun ResultRow(
     categoryColor: Color,
     emoji: String,
     symbol: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val s = LocalStrings.current
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp)
@@ -300,9 +400,10 @@ private fun ResultRow(
             }
             Spacer(Modifier.width(10.dp))
             val subtitle = listOf(
-                LocalDate.ofEpochDay(expense.dateEpochDay).format(shortDate),
+                s.dateShort(LocalDate.ofEpochDay(expense.dateEpochDay)),
                 expense.note,
-                expense.description.replace("\n", " ")
+                expense.description.replace("\n", " "),
+                expense.account.takeIf { it.isNotBlank() && it != "Primary Account" } ?: ""
             ).filter { it.isNotBlank() }.joinToString(" \u2022 ")
             Column(modifier = Modifier.weight(1f)) {
                 Text(categoryName, style = MaterialTheme.typography.bodyMedium)
@@ -310,14 +411,15 @@ private fun ResultRow(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = if (expense.isIncome) {
-                    "+${Money.format(expense.amountMinor, symbol)}"
+                    "+${s.money(expense.amountMinor, symbol)}"
                 } else {
-                    Money.format(expense.amountMinor, symbol)
+                    s.money(expense.amountMinor, symbol)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,

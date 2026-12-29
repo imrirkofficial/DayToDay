@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.robin.daytoday.AppSettings
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.ExpenseRepository
+import com.robin.daytoday.util.AppLanguage
+import com.robin.daytoday.util.AppStrings
 import com.robin.daytoday.util.BackupManager
 import com.robin.daytoday.util.CsvExport
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +33,10 @@ class SettingsViewModel(
 
     val currencySymbol: StateFlow<String> = settings.currencySymbol
     val monthlyBudget: StateFlow<Long> = settings.monthlyBudget
+    val language: StateFlow<AppLanguage> = settings.language
+
+    val trashCount: StateFlow<Int> = repo.observeTrashCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _exportIntent = MutableStateFlow<Intent?>(null)
     val exportIntent: StateFlow<Intent?> = _exportIntent.asStateFlow()
@@ -44,32 +50,60 @@ class SettingsViewModel(
     private val _restartRequired = MutableStateFlow(false)
     val restartRequired: StateFlow<Boolean> = _restartRequired.asStateFlow()
 
+    private val strings: AppStrings
+        get() = AppStrings(settings.language.value)
+
     fun setCurrency(symbol: String) = settings.setCurrencySymbol(symbol)
 
     fun setBudget(minor: Long) = settings.setMonthlyBudget(minor)
 
-    fun addCategory(name: String, emoji: String) {
+    fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    fun addCategory(name: String, emoji: String, colorArgb: Int) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             repo.addCategory(
                 Category(
                     name = trimmed,
-                    colorArgb = palette.random(),
-                    emoji = emoji.ifBlank { "\u2022" },
+                    colorArgb = colorArgb,
+                    emoji = emoji.trim().ifBlank { "\u2022" },
                     isDefault = false
                 )
             )
         }
     }
 
+    fun updateCategory(category: Category) {
+        if (category.name.isBlank()) return
+        viewModelScope.launch { repo.updateCategory(category) }
+    }
+
     fun deleteCategory(category: Category) {
         if (category.isDefault) return
-        viewModelScope.launch { repo.deleteCategory(category) }
+        viewModelScope.launch {
+            val result = repo.deleteCategory(category) ?: return@launch
+            _message.value = strings.deletedCategoryMessage(
+                name = category.name,
+                moved = result.movedEntries,
+                target = result.targetName
+            )
+        }
+    }
+
+    fun mergeCategory(source: Category, target: Category) {
+        if (source.id == target.id) return
+        viewModelScope.launch {
+            val moved = repo.mergeCategory(source, target)
+            _message.value = strings.mergedMessage(source.name, target.name, moved)
+        }
     }
 
     fun clearAllData() {
-        viewModelScope.launch { repo.deleteAllExpenses() }
+        viewModelScope.launch {
+            val moved = repo.deleteAllExpenses()
+            _message.value = strings.movedToTrash(moved)
+        }
     }
 
     fun exportCsv(context: Context) {
@@ -93,9 +127,9 @@ class SettingsViewModel(
             _busy.value = true
             val result = BackupManager.backup(context, uri)
             _busy.value = false
-            _message.value = result.fold(
-                onSuccess = { "Backup saved ($it files)" },
-                onFailure = { "Backup failed: ${it.message}" }
+            result.fold(
+                onSuccess = { _message.value = strings.backupSaved(it) },
+                onFailure = { _message.value = strings.backupFailed(it.message ?: "unknown error") }
             )
         }
     }
@@ -107,7 +141,9 @@ class SettingsViewModel(
             _busy.value = false
             result.fold(
                 onSuccess = { _restartRequired.value = true },
-                onFailure = { _message.value = "Restore failed: ${it.message}" }
+                onFailure = {
+                    _message.value = strings.restoreFailed(it.message ?: "unknown error")
+                }
             )
         }
     }
@@ -129,12 +165,12 @@ class SettingsViewModel(
             _message.value = result.fold(
                 onSuccess = { outcome ->
                     if (outcome.alreadyImported) {
-                        "This file was already imported earlier"
+                        strings.tr("This file was already imported earlier")
                     } else {
-                        "Imported ${outcome.imported} entries and added ${outcome.categoriesAdded} categories"
+                        strings.importResult(outcome.imported, outcome.categoriesAdded)
                     }
                 },
-                onFailure = { "Import failed: ${it.message ?: "unknown error"}" }
+                onFailure = { strings.importFailed(it.message ?: "unknown error") }
             )
         }
     }
@@ -144,12 +180,6 @@ class SettingsViewModel(
     }
 
     companion object {
-        private val palette = listOf(
-            0xFFEF5350.toInt(), 0xFF42A5F5.toInt(), 0xFFFFA726.toInt(),
-            0xFFAB47BC.toInt(), 0xFF26A69A.toInt(), 0xFF7E57C2.toInt(),
-            0xFF8D6E63.toInt(), 0xFF78909C.toInt()
-        )
-
         fun factory(repo: ExpenseRepository, settings: AppSettings) = viewModelFactory {
             initializer { SettingsViewModel(repo, settings) }
         }

@@ -1,9 +1,10 @@
 # Day to Day — Expense & Income Tracker
 
-A small, offline-first daily expense and income tracker for Android.
+A small, offline-first daily expense and income tracker for Android — in
+Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app.
+were taken from any third-party app. Current release: **v1.3.0**.
 
 ## Stack
 
@@ -12,7 +13,7 @@ were taken from any third-party app.
 | Language | Kotlin 2.2 |
 | UI | Jetpack Compose + Material 3 |
 | Navigation | Navigation Compose |
-| Storage | Room 2.7 (SQLite), schema v3 |
+| Storage | Room 2.7 (SQLite), schema v4 |
 | Build | Gradle 8.14.3 + AGP 8.12 |
 | Min / Target SDK | 26 / 36 |
 
@@ -25,6 +26,13 @@ were taken from any third-party app.
 - Eight default categories plus custom categories with emoji and colour
 - Currency symbol selector (৳ $ € ₹ £)
 - Light and dark theme
+
+### Language (বাংলা / English)
+- Bengali UI and Bengali numerals (০–৯) by default, with localized month,
+  weekday, date and currency formatting
+- Switch between বাংলা and English any time from **Settings → Language**;
+  the choice is saved in app preferences and applied instantly
+- Material date pickers follow the in-app language too
 
 ### Import from "Day to Day Expenses"
 - Import transactions exported from the Play Store app **Day To Day Expenses**
@@ -51,10 +59,37 @@ were taken from any third-party app.
 - Runs automatically on the chosen day of each month (1–28)
 - Enable / disable per template; entries are created once per due date
 
+### Category management
+- Tap any category in **Settings → Categories** to edit its name, emoji or colour
+  (the eight defaults can be restyled but not deleted)
+- Add custom categories with the **New category** button in the section header
+- Delete a custom category: its entries (including trashed ones) and recurring
+  templates move to **Other** (or the first remaining category)
+- Merge a custom category into another one: all its entries and recurring
+  templates are reassigned, then the source category is removed
+- Names are validated (required, no duplicates ignoring case)
+
 ### Search and filter
-- Free-text search over purposes and details
-- Date range with presets (this month, last 30 days, this year, all time)
-- Filter by category, with a running result count plus income/expense totals
+- Free-text search over purposes, details, category names and accounts
+- Date range with presets (this month, last 30 days, this year, all time) plus
+  custom from/to date pickers
+- Type filter: all / expense / income
+- Amount range (minimum and maximum), accepting Bengali or English digits
+- Account filter built from the accounts actually used in the ledger
+- Category filter, with a running result count plus income/expense totals and
+  a one-tap **Reset**
+
+### Trash and undo
+- Deleting an entry moves it to **Trash** instead of removing it immediately
+- A snackbar with **Undo** appears after deleting; the entry is restored in one tap
+- **Settings → Recently deleted** opens the Trash screen, showing how many days
+  are left for each entry
+- Restore, delete forever, or empty the whole Trash from there
+- **Settings → Delete all transactions** also moves everything to Trash, so it
+  can be recovered for a while
+- Trashed entries stay for **7 days**, then are purged automatically on app
+  start and when Trash is opened; they are excluded from Home, Stats, Search,
+  budget, recurring totals and CSV export
 
 ### Backup and restore
 - Whole-database backup to a ZIP through the system file picker
@@ -70,16 +105,18 @@ app/src/main/java/com/robin/daytoday/
 ├── MainActivity.kt
 ├── data/                   Room entities, DAOs, migrations, repository
 ├── ui/
-│   ├── AppRoot.kt          NavHost + bottom bar
+│   ├── AppRoot.kt          NavHost + bottom bar + app-level snackbar
+│   ├── UiMessenger.kt      Shared snackbar/Undo events
 │   ├── components/         Donut chart (Compose canvas)
 │   ├── home/               Summary, budget card, category bars, list
 │   ├── entry/              Add / edit expense or income
 │   ├── stats/              Statistics and charts
-│   ├── search/             Search and filters
+│   ├── search/             Search and advanced filters
 │   ├── recurring/          Recurring expense templates
-│   ├── settings/           Budget, currency, import/export, backup, categories
+│   ├── trash/              Trash screen (restore / delete forever / empty)
+│   ├── settings/           Budget, currency, language, import/export, backup, categories
 │   └── theme/              Material 3 colour schemes
-├── util/                   Money formatting, CSV import/export, backup manager
+├── util/                   Money formatting, AppStrings (বাংলা/English), CSV, backup
 tools/
 └── convert_day_to_day_xls.py   Play Store export (.xls) → DayToDay import CSV
 ```
@@ -104,6 +141,21 @@ on demand, inserts the batch with one Room `@Insert`, and stores a SHA-256 based
 batch id on every row. Re-importing the exact same file is skipped, while
 existing manual entries are never modified. Rows imported from the Play Store
 app keep their income/expense flag, purpose, details and account.
+
+**Localization** — `util/AppStrings.kt` holds a small Bengali dictionary keyed
+by the English literals used in the Compose code, plus locale-aware helpers for
+numbers, currency, month/weekday names and dates. `LocalStrings` is a
+`CompositionLocal` provided once in `AppRoot`, so changing the language
+recomposes every screen. `MainActivity.attachBaseContext` applies the saved
+locale (`bn-BD` by default, or `en`), which also localizes Material components
+such as `DatePicker`. Bengali digits are produced by `Money.toBengaliDigits`,
+and amount inputs accept both Bengali and English digits.
+
+**Trash** — `Expense.deletedAt` (epoch millis, `NULL` for active rows) marks a
+soft-deleted entry. Every active query filters `deletedAt IS NULL`; the
+duplicate-import check deliberately counts all rows, including trashed ones, so
+a deleted import cannot be re-imported. `purgeExpiredTrash()` removes entries
+older than 7 days on app start and when Trash opens.
 
 **Backup** — the database and its WAL/SHM files are checkpointed into a ZIP.
 Restore writes them back, closes the database and restarts the process. Because
@@ -160,15 +212,18 @@ All data stays locally on the phone (no network permission, no account):
 
 | Store | Location | Contents |
 |---|---|---|
-| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses`, `categories`, `recurring` tables |
-| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units) |
-| CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Type,Category,Amount,Purpose,Description,Account` for every transaction |
+| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring` tables |
+| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`) |
+| CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Type,Category,Amount,Purpose,Description,Account` for every active transaction (trashed entries excluded) |
 | Import CSV | any file chosen through the system picker | same columns, UTF-8 (BOM optional); parsed by `DayToDayCsvImport` |
 | Backup zip | user-picked location via Storage Access Framework | `daytoday.db`, `-wal`, `-shm` + `manifest.txt` (`app=daytoday`, `format=1`) |
 
 - Amounts are stored in minor units (poisha) as integers; `isIncome` marks credits.
 - Dates are epoch days (`LocalDate.toEpochDay()`).
-- On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`.
+- Soft deletes use `deletedAt` (epoch milliseconds, `NULL` when active); rows
+  older than 7 days in Trash are purged automatically.
+- On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`
+  (force-stop the app first so the WAL is checkpointed into a consistent file).
 - `Settings -> Backup / Restore` writes and reads the zip above; restore asks for an app restart.
 
 ## Database migrations
@@ -178,6 +233,7 @@ All data stays locally on the phone (no network permission, no account):
 | 1 | `expenses`, `categories` |
 | 2 | `recurring` table (`MIGRATION_1_2` in `AppDatabase.kt`) |
 | 3 | `expenses.isIncome`, `description`, `account`, `importBatch` (`MIGRATION_2_3` in `AppDatabase.kt`) |
+| 4 | `expenses.deletedAt` for Trash / soft delete (`MIGRATION_3_4` in `AppDatabase.kt`) |
 
 ## Publishing checklist
 

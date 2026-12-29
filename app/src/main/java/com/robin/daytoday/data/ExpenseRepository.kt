@@ -14,6 +14,8 @@ data class ImportResult(
     val batch: String
 )
 
+data class CategoryDeleteResult(val movedEntries: Int, val targetName: String)
+
 class ExpenseRepository(
     private val expenseDao: ExpenseDao,
     private val categoryDao: CategoryDao,
@@ -31,8 +33,23 @@ class ExpenseRepository(
         fromDay: Long,
         toDay: Long,
         categoryId: Long,
-        query: String
-    ): Flow<List<Expense>> = expenseDao.search(fromDay, toDay, categoryId, query.trim())
+        type: Int = -1,
+        minMinor: Long = -1L,
+        maxMinor: Long = -1L,
+        account: String = "",
+        query: String = ""
+    ): Flow<List<Expense>> = expenseDao.search(
+        fromDay = fromDay,
+        toDay = toDay,
+        categoryId = categoryId,
+        type = type,
+        minMinor = minMinor,
+        maxMinor = maxMinor,
+        account = account.trim(),
+        query = query.trim()
+    )
+
+    fun observeAccounts(): Flow<List<String>> = expenseDao.observeAccounts()
 
     suspend fun expenseById(id: Long): Expense? = expenseDao.findById(id)
 
@@ -44,9 +61,29 @@ class ExpenseRepository(
             expense.id
         }
 
-    suspend fun delete(expense: Expense) = expenseDao.delete(expense)
+    /** Moves an entry to Trash. It can be restored for [TRASH_RETENTION_DAYS] days. */
+    suspend fun delete(expense: Expense, now: Long = System.currentTimeMillis()): Boolean =
+        expenseDao.softDelete(expense.id, now) > 0
 
-    suspend fun deleteAllExpenses() = expenseDao.deleteAll()
+    /** Moves every live entry to Trash and returns how many were moved. */
+    suspend fun deleteAllExpenses(now: Long = System.currentTimeMillis()): Int =
+        expenseDao.softDeleteAll(now)
+
+    // -------------------------------------------------------------- trash / undo
+
+    fun observeTrash(): Flow<List<Expense>> = expenseDao.observeTrash()
+
+    fun observeTrashCount(): Flow<Int> = expenseDao.observeTrashCount()
+
+    suspend fun restoreFromTrash(id: Long) = expenseDao.restoreFromTrash(id)
+
+    suspend fun deleteForever(id: Long) = expenseDao.deleteForever(id)
+
+    suspend fun emptyTrash() = expenseDao.emptyTrash()
+
+    /** Permanently removes entries that have been sitting in Trash for over 7 days. */
+    suspend fun purgeExpiredTrash(now: Long = System.currentTimeMillis()): Int =
+        expenseDao.purgeTrashBefore(now - TRASH_RETENTION_DAYS * DAY_MILLIS)
 
     /**
      * Imports a CSV created by `tools/convert_day_to_day_xls.py` (or DayToDay's
@@ -119,8 +156,39 @@ class ExpenseRepository(
 
     suspend fun addCategory(category: Category): Long = categoryDao.insert(category)
 
-    suspend fun deleteCategory(category: Category) {
+    suspend fun updateCategory(category: Category) = categoryDao.update(category)
+
+    /**
+     * Deletes a custom category after moving all of its entries (and recurring
+     * templates) to "Other" or, if that is missing, to the first remaining
+     * category. Returns null when nothing could be deleted.
+     */
+    suspend fun deleteCategory(category: Category): CategoryDeleteResult? {
+        if (category.isDefault) return null
+        val all = categoryDao.getAllOnce()
+        val target = all.firstOrNull {
+            it.id != category.id && it.name.equals("Other", ignoreCase = true)
+        } ?: all.firstOrNull { it.id != category.id } ?: return null
+
+        val moved = expenseDao.countActiveByCategory(category.id)
+        expenseDao.reassignCategory(category.id, target.id)
+        recurringDao.reassignCategory(category.id, target.id)
         categoryDao.delete(category)
+        return CategoryDeleteResult(movedEntries = moved, targetName = target.name)
+    }
+
+    /**
+     * Merges [source] into [target]: every entry and recurring template that used
+     * [source] now belongs to [target], and [source] is deleted. Returns the number
+     * of live entries that moved.
+     */
+    suspend fun mergeCategory(source: Category, target: Category): Int {
+        require(source.id != target.id) { "Cannot merge a category into itself" }
+        val moved = expenseDao.countActiveByCategory(source.id)
+        expenseDao.reassignCategory(source.id, target.id)
+        recurringDao.reassignCategory(source.id, target.id)
+        categoryDao.delete(source)
+        return moved
     }
 
     suspend fun seedDefaultsIfEmpty() {
@@ -175,5 +243,10 @@ class ExpenseRepository(
                 recurringDao.update(template.copy(lastAddedEpochDay = dueEpochDay))
             }
         }
+    }
+
+    companion object {
+        const val TRASH_RETENTION_DAYS = 7L
+        private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
     }
 }

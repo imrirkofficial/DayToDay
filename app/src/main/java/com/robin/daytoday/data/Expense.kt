@@ -15,6 +15,8 @@ import androidx.room.PrimaryKey
  * [note] holds the purpose/primary label and [description] optional extra details.
  * [importBatch] is empty for manually created entries and records the CSV batch
  * that inserted an entry so re-importing the same file is a no-op.
+ * [deletedAt] is null for live entries. Deleting an entry only sets this timestamp
+ * (epoch millis) so it can be restored from Trash for 7 days before being purged.
  */
 @Entity(tableName = "expenses")
 data class Expense(
@@ -31,5 +33,7 @@ data class Expense(
     @ColumnInfo(defaultValue = "'Primary Account'")
     val account: String = "Primary Account",
     @ColumnInfo(defaultValue = "''")
-    val importBatch: String = ""
+    val importBatch: String = "",
+    @ColumnInfo(defaultValue = "NULL")
+    val deletedAt: Long? = null
 )

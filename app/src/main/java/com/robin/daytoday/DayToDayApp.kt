@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.robin.daytoday.data.AppDatabase
 import com.robin.daytoday.data.ExpenseRepository
+import com.robin.daytoday.util.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +24,12 @@ class AppSettings(context: Context) {
     private val _monthlyBudget = MutableStateFlow(prefs.getLong(KEY_BUDGET, 0L))
     val monthlyBudget: StateFlow<Long> = _monthlyBudget.asStateFlow()
 
+    // Bengali is the default; users who prefer English can switch in Settings.
+    private val _language = MutableStateFlow(
+        AppLanguage.fromCode(prefs.getString(KEY_LANGUAGE, null))
+    )
+    val language: StateFlow<AppLanguage> = _language.asStateFlow()
+
     fun setCurrencySymbol(symbol: String) {
         prefs.edit().putString(KEY_CURRENCY, symbol).apply()
         _currencySymbol.value = symbol
@@ -33,9 +40,15 @@ class AppSettings(context: Context) {
         _monthlyBudget.value = minor
     }
 
+    fun setLanguage(language: AppLanguage) {
+        prefs.edit().putString(KEY_LANGUAGE, language.code).apply()
+        _language.value = language
+    }
+
     private companion object {
         const val KEY_CURRENCY = "currency_symbol"
         const val KEY_BUDGET = "monthly_budget"
+        const val KEY_LANGUAGE = "language"
     }
 }
 
@@ -52,6 +65,7 @@ class AppContainer(context: Context) {
     fun bootstrap() {
         scope.launch {
             repository.seedDefaultsIfEmpty()
+            repository.purgeExpiredTrash()
             repository.materializeRecurring()
         }
     }

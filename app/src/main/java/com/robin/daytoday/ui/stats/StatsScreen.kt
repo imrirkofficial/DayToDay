@@ -41,22 +41,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.ui.components.DonutChart
 import com.robin.daytoday.ui.components.DonutSlice
-import com.robin.daytoday.util.Money
+import com.robin.daytoday.ui.home.CategoryTotal
+import com.robin.daytoday.util.LocalStrings
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val s = LocalStrings.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Statistics", fontWeight = FontWeight.SemiBold) },
+                title = { Text(s.tr("Statistics"), fontWeight = FontWeight.SemiBold) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
@@ -74,16 +72,22 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = viewModel::previousMonth) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = s.tr("Previous month")
+                    )
                 }
                 Text(
-                    text = state.month.format(monthFormat),
+                    text = s.monthYear(state.month),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Medium
                 )
                 IconButton(onClick = viewModel::nextMonth) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = s.tr("Next month")
+                    )
                 }
             }
 
@@ -93,27 +97,27 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        "Total spent",
+                        s.tr("Total spent"),
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.labelMedium
                     )
                     Text(
-                        Money.format(state.totalMinor, symbol),
+                        s.money(state.totalMinor, symbol),
                         color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                        MiniStat("Income", "+${Money.format(state.incomeMinor, symbol)}")
-                        MiniStat("Balance", Money.formatSigned(state.netMinor, symbol))
+                        MiniStat(s.tr("Income"), "+${s.money(state.incomeMinor, symbol)}")
+                        MiniStat(s.tr("Balance"), s.moneySigned(state.netMinor, symbol))
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                        MiniStat("Entries", state.count.toString())
+                        MiniStat(s.tr("Entries"), s.num(state.count))
                         MiniStat(
-                            "Avg/active day",
-                            Money.format(state.averagePerActiveDayMinor, symbol)
+                            s.tr("Avg/active day"),
+                            s.money(state.averagePerActiveDayMinor, symbol)
                         )
                     }
                 }
@@ -121,10 +125,9 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
 
             state.highestDay?.let { (epochDay, total) ->
                 InfoCard(
-                    title = "Highest spending day",
-                    value = Money.format(total, symbol),
-                    subtitle = LocalDate.ofEpochDay(epochDay)
-                        .format(DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.getDefault()))
+                    title = s.tr("Highest spending day"),
+                    value = s.money(total, symbol),
+                    subtitle = s.dateMedium(LocalDate.ofEpochDay(epochDay))
                 )
             }
 
@@ -145,7 +148,7 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            "Daily trend",
+                            s.tr("Daily trend"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -157,7 +160,7 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
 
             if (state.byCategory.isNotEmpty()) {
                 Text(
-                    "By category",
+                    s.tr("By category"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 4.dp)
@@ -181,10 +184,11 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
 
 @Composable
 private fun CategoryDonutCard(
-    items: List<com.robin.daytoday.ui.home.CategoryTotal>,
+    items: List<CategoryTotal>,
     totalMinor: Long,
     symbol: String
 ) {
+    val s = LocalStrings.current
     val top = items.take(6)
     val rest = items.drop(6)
     val restTotal = rest.sumOf { it.totalMinor }
@@ -206,8 +210,8 @@ private fun CategoryDonutCard(
         ) {
             DonutChart(
                 slices = slices,
-                centerTitle = "spent",
-                centerValue = Money.format(totalMinor, symbol),
+                centerTitle = s.tr("spent"),
+                centerValue = s.money(totalMinor, symbol),
                 diameter = 128.dp,
                 stroke = 20.dp
             )
@@ -233,7 +237,9 @@ private fun CategoryDonutCard(
                             maxLines = 1
                         )
                         Text(
-                            text = "${((item.totalMinor.toFloat() / totalMinor) * 100).toInt()}%",
+                            text = s.percent(
+                                ((item.totalMinor.toFloat() / totalMinor) * 100).toInt()
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -248,7 +254,7 @@ private fun CategoryDonutCard(
                                 .background(MaterialTheme.colorScheme.outline)
                         )
                         Text(
-                            text = "Others",
+                            text = s.tr("Others"),
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(start = 8.dp),
@@ -329,18 +335,19 @@ private fun CategoryStatRow(
     total: Long,
     symbol: String
 ) {
+    val s = LocalStrings.current
     val fraction = if (total > 0) totalMinor.toFloat() / total else 0f
     Card(shape = RoundedCornerShape(16.dp)) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$emoji  $name", modifier = Modifier.weight(1f))
                 Text(
-                    Money.format(totalMinor, symbol),
+                    s.money(totalMinor, symbol),
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "${(fraction * 100).toInt()}%",
+                    s.percent((fraction * 100).toInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

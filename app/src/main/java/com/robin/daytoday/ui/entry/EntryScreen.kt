@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,17 +45,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.robin.daytoday.appContainer
+import com.robin.daytoday.ui.UiMessenger
+import com.robin.daytoday.util.LocalStrings
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val displayDate = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -64,11 +66,28 @@ fun EntryScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    val s = LocalStrings.current
+    val context = LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.saved, state.deleted) {
-        if (state.saved || state.deleted) onBack()
+    LaunchedEffect(state.saved) {
+        if (state.saved) onBack()
+    }
+
+    LaunchedEffect(state.deleted) {
+        if (state.deleted) {
+            val id = state.deletedId
+            UiMessenger.show(
+                text = s.tr("Entry moved to Trash"),
+                actionLabel = s.tr("Undo"),
+                onAction = {
+                    val container = context.appContainer
+                    container.scope.launch { container.repository.restoreFromTrash(id) }
+                }
+            )
+            onBack()
+        }
     }
 
     Scaffold(
@@ -77,22 +96,22 @@ fun EntryScreen(
                 title = {
                     Text(
                         when {
-                            state.isEditing && state.isIncome -> "Edit income"
-                            state.isEditing -> "Edit expense"
-                            state.isIncome -> "New income"
-                            else -> "New expense"
+                            state.isEditing && state.isIncome -> s.tr("Edit income")
+                            state.isEditing -> s.tr("Edit expense")
+                            state.isIncome -> s.tr("New income")
+                            else -> s.tr("New expense")
                         }
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.tr("Back"))
                     }
                 },
                 actions = {
                     if (state.isEditing) {
                         IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            Icon(Icons.Default.Delete, contentDescription = s.tr("Delete"))
                         }
                     }
                 },
@@ -119,7 +138,7 @@ fun EntryScreen(
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        "Amount",
+                        s.tr("Amount"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
@@ -143,7 +162,7 @@ fun EntryScreen(
                             decorationBox = { inner ->
                                 if (state.amountText.isEmpty()) {
                                     Text(
-                                        "0.00",
+                                        if (s.bengali) "০.০০" else "0.00",
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)
                                     )
@@ -159,16 +178,16 @@ fun EntryScreen(
                 FilterChip(
                     selected = !state.isIncome,
                     onClick = { viewModel.onTypeChange(false) },
-                    label = { Text("Expense") }
+                    label = { Text(s.tr("Expense")) }
                 )
                 FilterChip(
                     selected = state.isIncome,
                     onClick = { viewModel.onTypeChange(true) },
-                    label = { Text("Income") }
+                    label = { Text(s.tr("Income")) }
                 )
             }
 
-            Text("Category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(s.tr("Category"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -189,13 +208,13 @@ fun EntryScreen(
             ) {
                 Icon(Icons.Default.CalendarMonth, contentDescription = null)
                 Spacer(Modifier.fillMaxWidth(0.03f))
-                Text(state.date.format(displayDate))
+                Text(s.dateFull(state.date))
             }
 
             OutlinedTextField(
                 value = state.note,
                 onValueChange = viewModel::onNoteChange,
-                label = { Text("Purpose / note (optional)") },
+                label = { Text(s.tr("Purpose / note (optional)")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = false,
                 maxLines = 3
@@ -204,15 +223,27 @@ fun EntryScreen(
             OutlinedTextField(
                 value = state.description,
                 onValueChange = viewModel::onDescriptionChange,
-                label = { Text("Details (optional)") },
+                label = { Text(s.tr("Details (optional)")) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = false,
                 maxLines = 4
             )
 
-            state.error?.let { message ->
+            OutlinedTextField(
+                value = state.account,
+                onValueChange = viewModel::onAccountChange,
+                label = { Text(s.tr("Account")) },
+                placeholder = { Text(s.tr("Account name (e.g. Cash, bKash)")) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            state.error?.let { error ->
                 Text(
-                    text = message,
+                    text = when (error) {
+                        EntryError.AMOUNT -> s.tr("Enter an amount greater than zero")
+                        EntryError.CATEGORY -> s.tr("Pick a category")
+                    },
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -229,9 +260,9 @@ fun EntryScreen(
             ) {
                 Text(
                     when {
-                        state.isEditing -> "Save changes"
-                        state.isIncome -> "Add income"
-                        else -> "Add expense"
+                        state.isEditing -> s.tr("Save changes")
+                        state.isIncome -> s.tr("Add income")
+                        else -> s.tr("Add expense")
                     }
                 )
             }
@@ -257,10 +288,10 @@ fun EntryScreen(
                         )
                     }
                     showDatePicker = false
-                }) { Text("OK") }
+                }) { Text(s.tr("OK")) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showDatePicker = false }) { Text(s.tr("Cancel")) }
             }
         ) {
             DatePicker(state = pickerState)
@@ -268,18 +299,18 @@ fun EntryScreen(
     }
 
     if (showDeleteConfirm) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("Delete this entry?") },
-            text = { Text("This cannot be undone.") },
+            title = { Text(s.tr("Delete this entry?")) },
+            text = { Text(s.tr("It will move to Trash and can be restored within 7 days.")) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     viewModel.delete()
-                }) { Text("Delete") }
+                }) { Text(s.tr("Delete")) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(s.tr("Cancel")) }
             }
         )
     }

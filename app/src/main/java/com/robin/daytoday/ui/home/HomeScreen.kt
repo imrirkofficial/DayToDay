@@ -48,14 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.data.Expense
-import com.robin.daytoday.util.Money
+import com.robin.daytoday.util.LocalStrings
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-private val dayFormat = DateTimeFormatter.ofPattern("dd MMM, EEE", Locale.getDefault())
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +63,7 @@ fun HomeScreen(
     onBudgetClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val s = LocalStrings.current
 
     val grouped = remember(state.expenses) {
         state.expenses
@@ -83,7 +79,7 @@ fun HomeScreen(
                     Column {
                         Text("Day to Day", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Expenses",
+                            s.tr("Expenses"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -94,7 +90,7 @@ fun HomeScreen(
                 ),
                 actions = {
                     IconButton(onClick = onSearchClick) {
-                        Icon(Icons.Default.Search, contentDescription = "Search expenses")
+                        Icon(Icons.Default.Search, contentDescription = s.tr("Search expenses"))
                     }
                 }
             )
@@ -105,7 +101,7 @@ fun HomeScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add expense")
+                Icon(Icons.Default.Add, contentDescription = s.tr("Add expense"))
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -165,7 +161,8 @@ fun HomeScreen(
                 items(dayExpenses, key = { it.id }) { expense ->
                     ExpenseRow(
                         expense = expense,
-                        categoryName = state.categories[expense.categoryId]?.name ?: "Unknown",
+                        categoryName = state.categories[expense.categoryId]?.name
+                            ?: s.tr("Unknown"),
                         categoryColor = state.categories[expense.categoryId]?.colorArgb
                             ?.let { Color(it) } ?: MaterialTheme.colorScheme.outline,
                         emoji = state.categories[expense.categoryId]?.emoji ?: "\u2022",
@@ -190,6 +187,7 @@ private fun MonthSummary(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
+    val s = LocalStrings.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(24.dp)
@@ -202,12 +200,12 @@ private fun MonthSummary(
                 IconButton(onClick = onPrevious) {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "Previous month",
+                        contentDescription = s.tr("Previous month"),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
                 Text(
-                    text = month.format(monthFormat),
+                    text = s.monthYear(month),
                     modifier = Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.onPrimary,
                     style = MaterialTheme.typography.titleMedium,
@@ -216,19 +214,19 @@ private fun MonthSummary(
                 IconButton(onClick = onNext) {
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Next month",
+                        contentDescription = s.tr("Next month"),
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
             }
 
             Text(
-                text = "Balance",
+                text = s.tr("Balance"),
                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
                 style = MaterialTheme.typography.labelMedium
             )
             Text(
-                text = Money.formatSigned(netMinor, symbol),
+                text = s.moneySigned(netMinor, symbol),
                 color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold
@@ -237,13 +235,13 @@ private fun MonthSummary(
             Spacer(Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                StatPill(label = "Income", value = "+${Money.format(incomeMinor, symbol)}")
-                StatPill(label = "Expense", value = Money.format(totalMinor, symbol))
+                StatPill(label = s.tr("Income"), value = "+${s.money(incomeMinor, symbol)}")
+                StatPill(label = s.tr("Expense"), value = s.money(totalMinor, symbol))
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                StatPill(label = "Today", value = Money.format(todayMinor, symbol))
-                StatPill(label = "Entries", value = count.toString())
+                StatPill(label = s.tr("Today"), value = s.money(todayMinor, symbol))
+                StatPill(label = s.tr("Entries"), value = s.num(count))
             }
         }
     }
@@ -272,13 +270,14 @@ private fun CategoryBreakdown(
     totalMinor: Long,
     symbol: String
 ) {
+    val s = LocalStrings.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "Top categories",
+                s.tr("Top categories"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
@@ -292,7 +291,7 @@ private fun CategoryBreakdown(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = Money.format(item.totalMinor, symbol),
+                            text = s.money(item.totalMinor, symbol),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -320,15 +319,12 @@ private fun CategoryBreakdown(
 
 @Composable
 private fun DayHeader(epochDay: Long, dayExpenses: List<Expense>, symbol: String) {
+    val s = LocalStrings.current
     val date = LocalDate.ofEpochDay(epochDay)
     val today = LocalDate.now()
     val incomeMinor = dayExpenses.filter { it.isIncome }.sumOf { it.amountMinor }
     val expenseMinor = dayExpenses.filter { !it.isIncome }.sumOf { it.amountMinor }
-    val label = when {
-        date == today -> "Today"
-        date == today.minusDays(1) -> "Yesterday"
-        else -> date.format(dayFormat)
-    }
+    val label = s.dayHeader(date, today)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -343,7 +339,7 @@ private fun DayHeader(epochDay: Long, dayExpenses: List<Expense>, symbol: String
         )
         if (incomeMinor > 0L) {
             Text(
-                text = "+${Money.format(incomeMinor, symbol)}",
+                text = "+${s.money(incomeMinor, symbol)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
@@ -351,7 +347,7 @@ private fun DayHeader(epochDay: Long, dayExpenses: List<Expense>, symbol: String
             Spacer(Modifier.width(10.dp))
         }
         Text(
-            text = Money.format(expenseMinor, symbol),
+            text = s.money(expenseMinor, symbol),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -367,6 +363,7 @@ private fun ExpenseRow(
     symbol: String,
     onClick: () -> Unit
 ) {
+    val s = LocalStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -388,7 +385,11 @@ private fun ExpenseRow(
                 Text(emoji, fontSize = 17.sp)
             }
             Spacer(Modifier.width(12.dp))
-            val subtitle = listOf(expense.note, expense.description)
+            val subtitle = listOf(
+                expense.note,
+                expense.description,
+                expense.account.takeIf { it.isNotBlank() && it != "Primary Account" } ?: ""
+            )
                 .filter { it.isNotBlank() }
                 .joinToString(" \u2022 ")
             Column(modifier = Modifier.weight(1f)) {
@@ -409,9 +410,9 @@ private fun ExpenseRow(
             }
             Text(
                 text = if (expense.isIncome) {
-                    "+${Money.format(expense.amountMinor, symbol)}"
+                    "+${s.money(expense.amountMinor, symbol)}"
                 } else {
-                    Money.format(expense.amountMinor, symbol)
+                    s.money(expense.amountMinor, symbol)
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -429,6 +430,7 @@ private fun BudgetCard(
     symbol: String,
     onClick: () -> Unit
 ) {
+    val s = LocalStrings.current
     if (budgetMinor <= 0L) {
         Card(
             modifier = Modifier
@@ -449,14 +451,14 @@ private fun BudgetCard(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "Set a monthly budget",
+                    s.tr("Set a monthly budget"),
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = 12.dp),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    "Add",
+                    s.tr("Add"),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -485,13 +487,13 @@ private fun BudgetCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Monthly budget",
+                    s.tr("Monthly budget"),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    Money.format(budgetMinor, symbol),
+                    s.money(budgetMinor, symbol),
                     style = MaterialTheme.typography.titleSmall
                 )
             }
@@ -519,9 +521,9 @@ private fun BudgetCard(
                 }
                 Text(
                     text = if (over) {
-                        "Over budget by ${Money.format(-remaining, symbol)}"
+                        s.overBudget(s.money(-remaining, symbol))
                     } else {
-                        "${Money.format(remaining, symbol)} left this month"
+                        s.leftThisMonth(s.money(remaining, symbol))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (over) MaterialTheme.colorScheme.error
@@ -534,6 +536,7 @@ private fun BudgetCard(
 
 @Composable
 private fun EmptyState() {
+    val s = LocalStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -543,12 +546,12 @@ private fun EmptyState() {
     ) {
         Text("\uD83D\uDCB8", fontSize = 40.sp)
         Text(
-            "No expenses this month",
+            s.tr("No expenses this month"),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Medium
         )
         Text(
-            "Tap + to add your first entry",
+            s.tr("Tap + to add your first entry"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

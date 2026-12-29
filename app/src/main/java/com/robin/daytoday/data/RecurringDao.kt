@@ -27,4 +27,7 @@ interface RecurringDao {
 
     @Delete
     suspend fun delete(item: RecurringExpense)
+
+    @Query("UPDATE recurring SET categoryId = :toId WHERE categoryId = :fromId")
+    suspend fun reassignCategory(fromId: Long, toId: Long)
 }

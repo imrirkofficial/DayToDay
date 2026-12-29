@@ -31,8 +31,8 @@ class CsvImportException(message: String) : Exception(message)
 object DayToDayCsvImport {
 
     private val isoDate = DateTimeFormatter.ISO_LOCAL_DATE
-    private val dayFirstDash = DateTimeFormatter.ofPattern("dd-MM-yyyy")
-    private val dayFirstSlash = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+    private val dayFirstDash = DateTimeFormatter.ofPattern("dd-MM-yyyy", Locale.ROOT)
+    private val dayFirstSlash = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)
 
     private val requiredColumns = listOf(
         "date", "type", "category", "amount", "purpose", "description", "account"

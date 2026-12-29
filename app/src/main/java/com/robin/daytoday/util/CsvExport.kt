@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
 
 object CsvExport {
 
-    private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+    private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", java.util.Locale.ROOT)
 
     /**
      * Writes every transaction to a UTF-8 CSV file inside the cache directory and
