@@ -1,0 +1,361 @@
+package com.robin.daytoday.ui.stats
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.robin.daytoday.ui.components.DonutChart
+import com.robin.daytoday.ui.components.DonutSlice
+import com.robin.daytoday.util.Money
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Statistics", fontWeight = FontWeight.SemiBold) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = viewModel::previousMonth) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+                }
+                Text(
+                    text = state.month.format(monthFormat),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                IconButton(onClick = viewModel::nextMonth) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+                }
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(22.dp)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Total spent",
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                    Text(
+                        Money.format(state.totalMinor, symbol),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        MiniStat("Entries", state.count.toString())
+                        MiniStat(
+                            "Avg/active day",
+                            Money.format(state.averagePerActiveDayMinor, symbol)
+                        )
+                    }
+                }
+            }
+
+            state.highestDay?.let { (epochDay, total) ->
+                InfoCard(
+                    title = "Highest spending day",
+                    value = Money.format(total, symbol),
+                    subtitle = LocalDate.ofEpochDay(epochDay)
+                        .format(DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.getDefault()))
+                )
+            }
+
+            if (state.byCategory.isNotEmpty()) {
+                CategoryDonutCard(
+                    items = state.byCategory,
+                    totalMinor = state.totalMinor,
+                    symbol = symbol
+                )
+            }
+
+            if (state.dailyTotals.isNotEmpty()) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            "Daily trend",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        DailyBars(state.dailyTotals)
+                    }
+                }
+            }
+
+            if (state.byCategory.isNotEmpty()) {
+                Text(
+                    "By category",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                state.byCategory.forEach { item ->
+                    CategoryStatRow(
+                        name = item.category.name,
+                        emoji = item.category.emoji,
+                        color = Color(item.category.colorArgb),
+                        totalMinor = item.totalMinor,
+                        total = state.totalMinor,
+                        symbol = symbol
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(80.dp))
+        }
+    }
+}
+
+@Composable
+private fun CategoryDonutCard(
+    items: List<com.robin.daytoday.ui.home.CategoryTotal>,
+    totalMinor: Long,
+    symbol: String
+) {
+    val top = items.take(6)
+    val rest = items.drop(6)
+    val restTotal = rest.sumOf { it.totalMinor }
+
+    val slices = buildList {
+        top.forEach { add(DonutSlice(it.totalMinor.toFloat(), Color(it.category.colorArgb))) }
+        if (restTotal > 0L) add(DonutSlice(restTotal.toFloat(), MaterialTheme.colorScheme.outline))
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DonutChart(
+                slices = slices,
+                centerTitle = "spent",
+                centerValue = Money.format(totalMinor, symbol),
+                diameter = 128.dp,
+                stroke = 20.dp
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                top.take(5).forEach { item ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(Color(item.category.colorArgb))
+                        )
+                        Text(
+                            text = item.category.name,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${((item.totalMinor.toFloat() / totalMinor) * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (restTotal > 0L) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.outline)
+                        )
+                        Text(
+                            text = "Others",
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 8.dp),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String) {
+    Column {
+        Text(
+            label,
+            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            value,
+            color = MaterialTheme.colorScheme.onPrimary,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, value: String, subtitle: String) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyBars(daily: List<Pair<Int, Long>>) {
+    val max = daily.maxOfOrNull { it.second } ?: 0L
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(110.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        daily.forEach { (_, total) ->
+            val fraction = if (max > 0) total.toFloat() / max else 0f
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .height((12f + fraction * 90f).dp)
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryStatRow(
+    name: String,
+    emoji: String,
+    color: Color,
+    totalMinor: Long,
+    total: Long,
+    symbol: String
+) {
+    val fraction = if (total > 0) totalMinor.toFloat() / total else 0f
+    Card(shape = RoundedCornerShape(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$emoji  $name", modifier = Modifier.weight(1f))
+                Text(
+                    Money.format(totalMinor, symbol),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${(fraction * 100).toInt()}%",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction.coerceIn(0.01f, 1f))
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(color)
+                )
+            }
+        }
+    }
+}
