@@ -112,6 +112,21 @@ Release build (unsigned — add your own keystore before publishing):
 .\gradlew.bat assembleRelease
 ```
 
+## Data stored on device
+
+All data stays locally on the phone (no network permission, no account):
+
+| Store | Location | Contents |
+|---|---|---|
+| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses`, `categories`, `recurring` tables |
+| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units) |
+| CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Category,Amount,Note` for every expense |
+| Backup zip | user-picked location via Storage Access Framework | `daytoday.db`, `-wal`, `-shm` + `manifest.txt` (`app=daytoday`, `format=1`) |
+
+- Amounts are stored in minor units (poisha) as integers.
+- Dates are epoch days (`LocalDate.toEpochDay()`).
+- On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`.
+- `Settings -> Backup / Restore` writes and reads the zip above; restore asks for an app restart.
 ## Database migrations
 
 | Version | Change |
