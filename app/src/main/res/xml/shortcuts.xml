@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="add_expense"
+        android:shortcutLongLabel="@string/shortcut_expense_long"
+        android:shortcutShortLabel="@string/shortcut_expense_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.robin.daytoday.MainActivity"
+            android:targetPackage="com.robin.daytoday">
+            <extra
+                android:name="quick_add"
+                android:value="expense" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="add_income"
+        android:shortcutLongLabel="@string/shortcut_income_long"
+        android:shortcutShortLabel="@string/shortcut_income_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.robin.daytoday.MainActivity"
+            android:targetPackage="com.robin.daytoday">
+            <extra
+                android:name="quick_add"
+                android:value="income" />
+        </intent>
+    </shortcut>
+</shortcuts>

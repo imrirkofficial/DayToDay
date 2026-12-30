@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -47,7 +48,11 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
+fun StatsScreen(
+    symbol: String,
+    viewModel: StatsViewModel,
+    onOpenReport: () -> Unit
+) {
     val state by viewModel.uiState.collectAsState()
     val s = LocalStrings.current
 
@@ -55,6 +60,11 @@ fun StatsScreen(symbol: String, viewModel: StatsViewModel) {
         topBar = {
             TopAppBar(
                 title = { Text(s.tr("Statistics"), fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    TextButton(onClick = onOpenReport) {
+                        Text(s.tr("Report"))
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )

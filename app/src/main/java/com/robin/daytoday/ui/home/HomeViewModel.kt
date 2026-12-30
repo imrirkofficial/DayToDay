@@ -8,6 +8,7 @@ import com.robin.daytoday.AppSettings
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.Expense
 import com.robin.daytoday.data.ExpenseRepository
+import com.robin.daytoday.ui.budgets.CategoryBudgetRow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,11 +32,14 @@ data class HomeUiState(
     val expenses: List<Expense> = emptyList(),
     val categories: Map<Long, Category> = emptyMap(),
     val byCategory: List<CategoryTotal> = emptyList(),
+    val categoryBudgets: List<CategoryBudgetRow> = emptyList(),
     val loading: Boolean = true
 ) {
     val netMinor: Long get() = incomeMinor - totalMinor
     val budgetRemainingMinor: Long get() = budgetMinor - totalMinor
     val overBudget: Boolean get() = budgetMinor > 0L && totalMinor > budgetMinor
+    val overBudgetCategories: List<CategoryBudgetRow> get() = categoryBudgets.filter { it.over }
+    val categoryBudgetSpentMinor: Long get() = categoryBudgets.sumOf { it.spentMinor }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,11 +57,27 @@ class HomeViewModel(
             combine(
                 repo.observeExpensesBetween(from, to),
                 repo.observeCategories(),
+                repo.observeCategoryBudgets(),
                 settings.monthlyBudget
-            ) { expenses, categories, budget ->
+            ) { expenses, categories, categoryBudgets, budget ->
                 val byId = categories.associateBy { it.id }
                 val today = LocalDate.now().toEpochDay()
                 val spending = expenses.filter { !it.isIncome }
+                val spentByCategory = spending
+                    .groupBy { it.categoryId }
+                    .mapValues { entry -> entry.value.sumOf { it.amountMinor } }
+                val budgetRows = categoryBudgets.mapNotNull { item ->
+                    byId[item.categoryId]?.let { category ->
+                        CategoryBudgetRow(
+                            category = category,
+                            budgetMinor = item.amountMinor,
+                            spentMinor = spentByCategory[category.id] ?: 0L
+                        )
+                    }
+                }.sortedWith(
+                    compareByDescending<CategoryBudgetRow> { it.over }
+                        .thenByDescending { it.spentMinor.toFloat() / it.budgetMinor.coerceAtLeast(1L) }
+                )
                 HomeUiState(
                     month = current,
                     totalMinor = spending.sumOf { it.amountMinor },
@@ -77,6 +97,7 @@ class HomeViewModel(
                             }
                         }
                         .sortedByDescending { it.totalMinor },
+                    categoryBudgets = budgetRows,
                     loading = false
                 )
             }

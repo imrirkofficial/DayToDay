@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Day to Day</string>
+    <string name="widget_description">Month balance with quick add buttons</string>
+    <string name="shortcut_expense_short">Add expense</string>
+    <string name="shortcut_expense_long">Add a new expense</string>
+    <string name="shortcut_income_short">Add income</string>
+    <string name="shortcut_income_long">Add a new income</string>
+    <string name="reminder_channel_name">Recurring reminders</string>
+    <string name="reminder_channel_description">Reminders for recurring income and expenses</string>
 </resources>

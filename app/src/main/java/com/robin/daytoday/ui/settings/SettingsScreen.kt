@@ -1,7 +1,9 @@
 package com.robin.daytoday.ui.settings
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,12 +26,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Savings
@@ -47,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,6 +64,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,25 +73,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.MainActivity
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.util.AppLanguage
+import com.robin.daytoday.util.AutoBackupManager
 import com.robin.daytoday.util.LocalStrings
+import com.robin.daytoday.util.LockManager
 import com.robin.daytoday.util.Money
+import com.robin.daytoday.util.PinStore
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenRecurring: () -> Unit,
-    onOpenTrash: () -> Unit
+    onOpenTrash: () -> Unit,
+    onOpenBudgets: () -> Unit,
+    onOpenAccounts: () -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
+    val scope = rememberCoroutineScope()
     val categories by viewModel.categories.collectAsState()
     val symbol by viewModel.currencySymbol.collectAsState()
     val budget by viewModel.monthlyBudget.collectAsState()
@@ -93,6 +112,10 @@ fun SettingsScreen(
     val message by viewModel.message.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val restartRequired by viewModel.restartRequired.collectAsState()
+    val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsState()
+    val autoBackupInterval by viewModel.autoBackupIntervalHours.collectAsState()
+    val biometricEnabled by viewModel.biometricEnabled.collectAsState()
+    val backupTick by viewModel.backupTick.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -102,6 +125,11 @@ fun SettingsScreen(
     var mergingCategory by remember { mutableStateOf<Category?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var hasPin by remember { mutableStateOf(PinStore.hasPin(context)) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    val canBiometric = remember { PinStore.canUseBiometricHardware(context) }
+    val lastAutoBackup = remember(backupTick) { AutoBackupManager.lastBackupTime(context) }
+    val autoBackupCount = remember(backupTick) { AutoBackupManager.backups(context).size }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -200,6 +228,38 @@ fun SettingsScreen(
                     }
                 }
 
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenBudgets),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.PieChart, contentDescription = null)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(s.tr("Category budgets"), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                s.tr("Set monthly limits per category"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("Category budgets")
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(2.dp))
                 SectionTitle(s.tr("Currency"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,6 +298,87 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
+                SectionTitle(s.tr("Security"))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column {
+                        SettingRow(
+                            icon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            title = s.tr("App lock"),
+                            subtitle = if (hasPin) {
+                                s.tr("PIN protects the app when opened")
+                            } else {
+                                s.tr("Off")
+                            },
+                            actionLabel = s.tr(if (hasPin) "Change" else "Set PIN"),
+                            onAction = { showPinDialog = true }
+                        )
+                        if (canBiometric) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, top = 8.dp, bottom = 12.dp, end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        s.tr("Fingerprint unlock"),
+                                        style = MaterialTheme.typography.bodyLarge
+                                    )
+                                    Text(
+                                        s.tr("Use fingerprint instead of typing the PIN"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = hasPin && biometricEnabled,
+                                    enabled = hasPin,
+                                    onCheckedChange = { viewModel.setBiometricEnabled(it) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
+                SectionTitle(s.tr("Accounts"))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenAccounts)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.tr("Accounts & transfers"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                s.tr("Balances, transfers between accounts"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("Accounts & transfers")
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
                 SectionTitle(s.tr("Automation"))
                 Card(
                     colors = CardDefaults.cardColors(
@@ -255,18 +396,18 @@ fun SettingsScreen(
                         Icon(Icons.Default.Repeat, contentDescription = null)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                s.tr("Recurring expenses"),
+                                s.tr("Recurring transactions"),
                                 style = MaterialTheme.typography.bodyLarge
                             )
                             Text(
-                                s.tr("Rent, bills and subscriptions"),
+                                s.tr("Bills, rent, salary and subscriptions"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = s.tr("Open recurring expenses")
+                            contentDescription = s.tr("Open recurring transactions")
                         )
                     }
                 }
@@ -345,6 +486,97 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
+                SectionTitle(s.tr("Auto backup"))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 12.dp, bottom = 8.dp, end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Backup, contentDescription = null)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp)
+                            ) {
+                                Text(
+                                    s.tr("Automatic backup"),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    s.tr("Daily local copy, newest 7 kept"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = autoBackupEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.setAutoBackupEnabled(enabled)
+                                    // Make the first copy right away when switched on.
+                                    if (enabled) viewModel.autoBackupNow(context)
+                                }
+                            )
+                        }
+                        if (autoBackupEnabled) {
+                            Row(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = autoBackupInterval == AutoBackupManager.INTERVAL_DAILY,
+                                    onClick = {
+                                        viewModel.setAutoBackupIntervalHours(
+                                            AutoBackupManager.INTERVAL_DAILY
+                                        )
+                                    },
+                                    label = { Text(s.tr("Daily")) }
+                                )
+                                FilterChip(
+                                    selected = autoBackupInterval == AutoBackupManager.INTERVAL_WEEKLY,
+                                    onClick = {
+                                        viewModel.setAutoBackupIntervalHours(
+                                            AutoBackupManager.INTERVAL_WEEKLY
+                                        )
+                                    },
+                                    label = { Text(s.tr("Weekly")) }
+                                )
+                            }
+                            Text(
+                                text = if (lastAutoBackup > 0L) {
+                                    s.format(
+                                        "Last backup: %s",
+                                        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US)
+                                            .format(Date(lastAutoBackup))
+                                    ) + " \u2022 " + s.format("%s backups kept", s.num(autoBackupCount))
+                                } else {
+                                    s.tr("No backups yet")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = { viewModel.autoBackupNow(context) }) {
+                                    Text(s.tr("Backup now"))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -415,7 +647,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v1.3.0",
+                    "Day to Day \u2022 v1.4.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -567,6 +799,134 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showPinDialog) {
+        PinSettingsDialog(
+            hasPin = hasPin,
+            onDismiss = { showPinDialog = false },
+            onSave = { current, newPin ->
+                when {
+                    hasPin && !PinStore.verify(context, current) -> s.tr("Wrong current PIN")
+                    else -> {
+                        val wasSet = hasPin
+                        PinStore.setPin(context, newPin)
+                        hasPin = true
+                        showPinDialog = false
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                s.tr(if (wasSet) "PIN changed" else "App lock enabled")
+                            )
+                        }
+                        null
+                    }
+                }
+            },
+            onRemove = { current ->
+                if (!PinStore.verify(context, current)) {
+                    s.tr("Wrong current PIN")
+                } else {
+                    PinStore.clear(context)
+                    LockManager.unlock()
+                    hasPin = false
+                    showPinDialog = false
+                    scope.launch {
+                        snackbarHostState.showSnackbar(s.tr("App lock removed"))
+                    }
+                    null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PinSettingsDialog(
+    hasPin: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (currentPin: String, newPin: String) -> String?,
+    onRemove: (currentPin: String) -> String?
+) {
+    val s = LocalStrings.current
+    var current by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun digits(value: String): String =
+        Money.toAsciiDigits(value).filter { it.isDigit() }.take(PinStore.MAX_PIN)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(s.tr(if (hasPin) "Change PIN" else "Set PIN")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (hasPin) {
+                    OutlinedTextField(
+                        value = current,
+                        onValueChange = { current = digits(it); error = null },
+                        label = { Text(s.tr("Current PIN")) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true
+                    )
+                }
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { newPin = digits(it); error = null },
+                    label = { Text(s.tr("New PIN (4-6 digits)")) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = confirm,
+                    onValueChange = { confirm = digits(it); error = null },
+                    label = { Text(s.tr("Confirm new PIN")) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true
+                )
+                Text(
+                    s.tr("A new PIN is required when the app is opened again."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                error?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                error = when {
+                    hasPin && current.isBlank() -> s.tr("Enter current PIN")
+                    !PinStore.isValidPin(newPin) -> s.tr("PIN must be 4 to 6 digits")
+                    newPin != confirm -> s.tr("PINs do not match")
+                    else -> onSave(current, newPin)
+                }
+            }) { Text(s.tr("Save")) }
+        },
+        dismissButton = {
+            Row {
+                if (hasPin) {
+                    TextButton(onClick = {
+                        error = if (current.isBlank()) {
+                            s.tr("Enter current PIN")
+                        } else {
+                            onRemove(current)
+                        }
+                    }) {
+                        Text(s.tr("Remove lock"), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(s.tr("Cancel")) }
+            }
+        }
+    )
 }
 
 @Composable

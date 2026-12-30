@@ -13,6 +13,9 @@ interface RecurringDao {
     @Query("SELECT * FROM recurring ORDER BY dayOfMonth ASC, id ASC")
     fun observeAll(): Flow<List<RecurringExpense>>
 
+    @Query("SELECT * FROM recurring ORDER BY dayOfMonth ASC, id ASC")
+    suspend fun getAllOnce(): List<RecurringExpense>
+
     @Query("SELECT * FROM recurring WHERE enabled = 1")
     suspend fun enabledOnce(): List<RecurringExpense>
 
@@ -30,4 +33,7 @@ interface RecurringDao {
 
     @Query("UPDATE recurring SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun reassignCategory(fromId: Long, toId: Long)
+
+    @Query("UPDATE recurring SET account = :to WHERE account = :from")
+    suspend fun renameAccount(from: String, to: String)
 }

@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v1.3.0**.
+were taken from any third-party app. Current release: **v1.4.0**.
 
 ## Stack
 
@@ -13,7 +13,7 @@ were taken from any third-party app. Current release: **v1.3.0**.
 | Language | Kotlin 2.2 |
 | UI | Jetpack Compose + Material 3 |
 | Navigation | Navigation Compose |
-| Storage | Room 2.7 (SQLite), schema v4 |
+| Storage | Room 2.7 (SQLite), schema v5 |
 | Build | Gradle 8.14.3 + AGP 8.12 |
 | Min / Target SDK | 26 / 36 |
 
@@ -26,6 +26,7 @@ were taken from any third-party app. Current release: **v1.3.0**.
 - Eight default categories plus custom categories with emoji and colour
 - Currency symbol selector (৳ $ € ₹ £)
 - Light and dark theme
+- Quick-add shortcuts and home-screen widget for one-tap income / expense entry
 
 ### Language (বাংলা / English)
 - Bengali UI and Bengali numerals (০–৯) by default, with localized month,
@@ -43,10 +44,42 @@ were taken from any third-party app. Current release: **v1.3.0**.
   description and account
 - Converter script: [`tools/convert_day_to_day_xls.py`](tools/convert_day_to_day_xls.py)
 
-### Budget
-- Set a monthly spending limit
-- Progress bar on the home screen
-- Turns red and shows "Over budget by ৳X" when exceeded
+### Budgets
+- Overall monthly spending limit, with a progress bar on Home and in **Settings → Budgets**
+- **Per-category monthly limits** with progress bars, over-limit warnings and a
+  running count of categories over budget
+- Over-budget cards turn red and show the exact excess amount
+- Home shows the category budget summary card, sorted with over-budget
+  categories first; tap it to open the full budget screen
+
+### Accounts and transfers
+- Multiple accounts (Cash, Bank, Mobile banking, Card, Other) with name, opening
+  balance and colour
+- Live balance per account = opening balance + income − expenses + transfers in
+  − transfers out
+- **Transfer money** between two accounts: not counted as income/expense, only
+  moves the balance; transfers can be deleted permanently with confirmation
+- The primary account and accounts used by entries, transfers or recurring
+  templates cannot be deleted; the last remaining account is always kept
+- Renaming an account updates all entries, recurring templates and transfers;
+  deleting a category also removes its category budget
+- Entry and recurring editors pick the account from chips built from the
+  accounts table
+
+### Reports
+- **Stats → Report** shows a monthly (last 12 months) or yearly (all years)
+  income / expense / net summary, expense-by-category totals and account balances
+- **Export PDF** and **Export Excel** generate a document in the app cache and
+  open the system share/save sheet (no extra library: PDF via `PdfDocument`,
+  XLSX via a minimal OOXML ZIP writer)
+
+### App lock
+- Set a 4–6 digit PIN from **Settings → Security → App lock**; the PIN is stored
+  only as a salted SHA-256 hash in private preferences
+- The app locks on a fresh process start and after 30 seconds in the background
+- Fingerprint unlock is offered automatically when the device has a sensor and
+  an enrolled fingerprint; PIN is always the fallback
+- Change PIN or remove the lock from the same dialog (current PIN required)
 
 ### Charts and statistics
 - Total spent, income and balance for the month
@@ -54,10 +87,16 @@ were taken from any third-party app. Current release: **v1.3.0**.
 - Daily trend bar chart
 - Per-category share list with percentages
 
-### Recurring expenses
-- Templates for rent, bills and subscriptions
-- Runs automatically on the chosen day of each month (1–28)
-- Enable / disable per template; entries are created once per due date
+### Recurring transactions
+- Templates for **both expenses and income** (rent, bills, subscriptions,
+  salary, received rent) with category, account and note
+- Runs automatically on the chosen day of each month (1–28); entries are
+  created once per due date and are idempotent across app restarts
+- Optional **reminder** per template: a local notification at 09:00 on the due
+  day, scheduled with `AlarmManager.setAndAllowWhileIdle` (no exact-alarm
+  permission); alarms are rescheduled on boot and after edits
+- Enable / disable per template; disabling or deleting also cancels its alarm
+  and dismisses any reminder notification
 
 ### Category management
 - Tap any category in **Settings → Categories** to edit its name, emoji or colour
@@ -97,26 +136,55 @@ were taken from any third-party app. Current release: **v1.3.0**.
 - Restore from a previously saved backup; the app restarts afterwards
 - CSV export/share with `Date,Type,Category,Amount,Purpose,Description,Account`
 
+### Auto backup
+- Automatic rotating local backup in the app's private files directory
+  (`files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip`)
+- Runs on app start and when leaving the app if the newest copy is older than
+  the chosen interval: **Daily** (default) or **Weekly**
+- Keeps only the newest 7 copies; **Backup now** in **Settings → Auto backup**
+  creates one immediately
+- No network or external-storage permission is involved; turning the switch on
+  writes the first copy right away
+
+### Home-screen widget and shortcuts
+- Resizable home-screen widget shows current-month balance, income and
+  expenses, plus **+ ব্যয়** / **+ আয়** quick-add buttons
+- Widget totals update whenever entries, currency or language change
+- Static launcher shortcuts (long-press the app icon): **Add expense** and
+  **Add income**; both jump straight to the entry screen with the right type
+  pre-selected (quick-add is queued while the app lock is showing)
+
 ## Project layout
 
 ```
 app/src/main/java/com/robin/daytoday/
-├── DayToDayApp.kt          Application, AppContainer, AppSettings
-├── MainActivity.kt
-├── data/                   Room entities, DAOs, migrations, repository
+├── DayToDayApp.kt          Application, AppContainer, AppSettings, widget sync
+├── MainActivity.kt         Locale, app-lock lifecycle, quick-add intents
+├── data/                   Room entities/DAOs (expenses, categories, recurring,
+│                           accounts, transfers, category budgets), migrations, repository
+├── widget/
+│   └── DayToDayWidget.kt   Home-screen widget provider + RemoteViews updates
 ├── ui/
-│   ├── AppRoot.kt          NavHost + bottom bar + app-level snackbar
+│   ├── AppRoot.kt          NavHost + bottom bar + lock overlay + app-level snackbar
 │   ├── UiMessenger.kt      Shared snackbar/Undo events
 │   ├── components/         Donut chart (Compose canvas)
-│   ├── home/               Summary, budget card, category bars, list
-│   ├── entry/              Add / edit expense or income
-│   ├── stats/              Statistics and charts
+│   ├── home/               Summary, budget cards, category budgets, list
+│   ├── entry/              Add / edit expense or income (account chips)
+│   ├── accounts/           Account balances, add/edit/delete, transfers
+│   ├── budgets/            Monthly + per-category budgets and progress
+│   ├── report/             Monthly/yearly reports, PDF/Excel export
+│   ├── lock/               PIN / fingerprint lock screen
+│   ├── stats/              Statistics and charts, Report shortcut
 │   ├── search/             Search and advanced filters
-│   ├── recurring/          Recurring expense templates
+│   ├── recurring/          Recurring income/expense templates + reminders
 │   ├── trash/              Trash screen (restore / delete forever / empty)
-│   ├── settings/           Budget, currency, language, import/export, backup, categories
+│   ├── settings/           Budget, security, accounts, auto backup, data, categories
 │   └── theme/              Material 3 colour schemes
-├── util/                   Money formatting, AppStrings (বাংলা/English), CSV, backup
+├── util/                   Money, AppStrings (বাংলা/English), CSV, backup,
+│                           AutoBackupManager, AppLock/PinStore, ReminderScheduler, ReportExporter
+└── res/
+    ├── layout/widget_daytoday.xml       Widget layout
+    └── xml/                             Widget info, launcher shortcuts, FileProvider paths
 tools/
 └── convert_day_to_day_xls.py   Play Store export (.xls) → DayToDay import CSV
 ```
@@ -134,6 +202,50 @@ and follows the Material colour scheme.
 **Recurring entries** — `ExpenseRepository.materializeRecurring()` is idempotent.
 It advances `lastAddedEpochDay` after inserting, so app restarts never duplicate
 an entry, and a missed month is caught up once (not back-filled repeatedly).
+Templates carry `isIncome`, `account` and `reminderEnabled`; the generated
+entry inherits the type and account. `ReminderScheduler` registers one
+inexact doze-safe alarm per enabled template with `setAndAllowWhileIdle`, shows
+a notification through `ReminderReceiver`, and reschedules the next month;
+`BootReceiver` re-registers alarms after reboot.
+
+**Accounts and transfers** — `expenses.account` remains the ledger's account
+name; the new `accounts` table stores metadata and the opening balance, seeded
+from the distinct account names already present during `MIGRATION_4_5`.
+Balances are computed from the live ledger plus transfers (opening + income −
+expenses + in − out). Renaming an account rewrites the name in `expenses`,
+`transfers` and `recurring`. Transfers are hard-deleted after confirmation and
+never affect income/expense reports. Category budgets live in
+`category_budgets(categoryId, amountMinor)`; deleting a category or setting an
+empty limit removes the row.
+
+**App lock** — `PinStore` keeps a random salt and `SHA-256(salt + PIN)` in the
+private `daytoday.lock` preferences; the PIN is never stored in plain text.
+`LockManager` exposes a `StateFlow<Boolean>` that `AppRoot` observes to show
+`LockScreen` instead of the navigation tree. A fresh process locks in
+`MainActivity.onCreate`, and a 30-second background timer plus an `onStart`
+check re-locks. Fingerprint unlock uses the platform `FingerprintManager`
+(no AndroidX biometric dependency); the PIN field is always available as the
+fallback.
+
+**Reminders and notifications** — the app declares `POST_NOTIFICATIONS` and
+asks once on Android 13+; on Android 12 and below the notification channel works
+without a runtime prompt. The notification channel is created in
+`AppContainer.bootstrap()`.
+
+**Report export** — `ReportBuilder` aggregates periods, categories and account
+balances in Kotlin. `ReportExporter` writes a paginated PDF with
+`android.graphics.pdf.PdfDocument` and a minimal single-sheet OOXML `.xlsx`
+using `ZipOutputStream`; both are saved under `cache/exports/` and shared with
+the existing `FileProvider` (`file_paths.xml` exposes `exports/`).
+
+**Widget and shortcuts** — `DayToDayWidget` is an `AppWidgetProvider` using a
+`RemoteViews` layout. `AppContainer` combines the live ledger, currency and
+language into a `WidgetSnapshot` and pushes it to all widget instances; widget
+quick-add buttons open `MainActivity` with `quick_add=expense|income`.
+`MainActivity` is `singleTop`, handles both `onCreate` and `onNewIntent`, and
+publishes requests through `QuickAddBus`, which `AppRoot` consumes after the
+lock overlay is cleared. Static shortcuts are declared in
+`res/xml/shortcuts.xml` and attached to the activity via `android.app.shortcuts`.
 
 **Import** — `util/DayToDayCsvImport.kt` contains a dependency-free CSV parser
 and validator. `ExpenseRepository.importDayToDayCsv()` creates missing categories
@@ -158,11 +270,15 @@ a deleted import cannot be re-imported. `purgeExpiredTrash()` removes entries
 older than 7 days on app start and when Trash opens.
 
 **Backup** — the database and its WAL/SHM files are checkpointed into a ZIP.
-Restore writes them back, closes the database and restarts the process. Because
-the Storage Access Framework is used, no storage permission is needed and the
+Restore closes the database, deletes existing database sidecars (`-wal`,
+`-shm`) before extracting the backup, then restarts the process. Because the
+Storage Access Framework is used, no storage permission is needed and the
 Google Drive provider is available straight from the picker. Fully automatic
 Drive sync would need a Google Cloud project, OAuth client and Drive API scope —
-not included here.
+not included here. `AutoBackupManager` uses the same `BackupManager` ZIP writer
+to write rotating copies in `files/auto_backups/` (newest 7 kept), throttled by
+`auto_backup_interval_hours` (24 or 168) and triggered on app start and when the
+activity goes to background.
 
 ## Importing from "Day to Day Expenses"
 
@@ -212,9 +328,12 @@ All data stays locally on the phone (no network permission, no account):
 
 | Store | Location | Contents |
 |---|---|---|
-| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring` tables |
-| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`) |
+| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets` |
+| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `notification_permission_asked` |
+| App lock | `shared_prefs/daytoday.lock.xml` | `pin_salt` + `pin_hash` (SHA-256 of salt + PIN); no plain PIN stored |
+| Auto backups | `files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip` | ZIP copies of the database, newest 7 kept |
 | CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Type,Category,Amount,Purpose,Description,Account` for every active transaction (trashed entries excluded) |
+| Report export | `cache/exports/daytoday-report-YYYYMMDD-HHmmss.pdf` / `.xlsx` | Monthly or yearly report, shared through the system sheet |
 | Import CSV | any file chosen through the system picker | same columns, UTF-8 (BOM optional); parsed by `DayToDayCsvImport` |
 | Backup zip | user-picked location via Storage Access Framework | `daytoday.db`, `-wal`, `-shm` + `manifest.txt` (`app=daytoday`, `format=1`) |
 
@@ -222,6 +341,12 @@ All data stays locally on the phone (no network permission, no account):
 - Dates are epoch days (`LocalDate.toEpochDay()`).
 - Soft deletes use `deletedAt` (epoch milliseconds, `NULL` when active); rows
   older than 7 days in Trash are purged automatically.
+- Account balances are derived (opening balance + ledger + transfers), not
+  stored as a running total; `accounts.openingBalanceMinor` is in minor units.
+- Recurring rows add `isIncome`, `account` and `reminderEnabled`.
+- Permissions: `POST_NOTIFICATIONS` (recurring reminders), `RECEIVE_BOOT_COMPLETED`
+  (reschedule alarms), `USE_BIOMETRIC` / `USE_FINGERPRINT` (fingerprint unlock).
+  There is still **no `INTERNET` permission** and no analytics or network code.
 - On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`
   (force-stop the app first so the WAL is checkpointed into a consistent file).
 - `Settings -> Backup / Restore` writes and reads the zip above; restore asks for an app restart.
@@ -234,6 +359,7 @@ All data stays locally on the phone (no network permission, no account):
 | 2 | `recurring` table (`MIGRATION_1_2` in `AppDatabase.kt`) |
 | 3 | `expenses.isIncome`, `description`, `account`, `importBatch` (`MIGRATION_2_3` in `AppDatabase.kt`) |
 | 4 | `expenses.deletedAt` for Trash / soft delete (`MIGRATION_3_4` in `AppDatabase.kt`) |
+| 5 | `recurring.isIncome`, `account`, `reminderEnabled`; new `accounts` (unique name index, seeded with Primary Account + existing ledger account names), `transfers`, `category_budgets` tables (`MIGRATION_4_5` in `AppDatabase.kt`) |
 
 ## Publishing checklist
 

@@ -229,14 +229,23 @@ fun EntryScreen(
                 maxLines = 4
             )
 
-            OutlinedTextField(
-                value = state.account,
-                onValueChange = viewModel::onAccountChange,
-                label = { Text(s.tr("Account")) },
-                placeholder = { Text(s.tr("Account name (e.g. Cash, bKash)")) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+            Text(
+                s.tr("Account"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
             )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                state.accounts.forEach { name ->
+                    FilterChip(
+                        selected = state.account == name,
+                        onClick = { viewModel.onAccountChange(name) },
+                        label = { Text(name) }
+                    )
+                }
+            }
 
             state.error?.let { error ->
                 Text(

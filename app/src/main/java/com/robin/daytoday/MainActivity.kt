@@ -1,17 +1,52 @@
 package com.robin.daytoday
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import com.robin.daytoday.ui.AppRoot
 import com.robin.daytoday.ui.theme.DayToDayTheme
 import com.robin.daytoday.util.AppLanguage
+import com.robin.daytoday.util.LockManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
+/** Quick-add requests from the launcher shortcuts and the home-screen widget. */
+object QuickAddBus {
+    private val _requests = MutableStateFlow<String?>(null)
+    val requests: StateFlow<String?> = _requests.asStateFlow()
+
+    fun request(type: String) {
+        _requests.value = type
+    }
+
+    fun consume() {
+        _requests.value = null
+    }
+}
+
 class MainActivity : ComponentActivity() {
+
+    private var lastBackgroundAt = 0L
+    private val lockHandler = Handler(Looper.getMainLooper())
+    private val lockRunnable = Runnable { LockManager.lockIfEnabled(applicationContext) }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Reminders simply stay silent when denied. */ }
 
     /**
      * Applies the in-app language to the Android resources as well, so Material
@@ -35,11 +70,80 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A fresh process starts locked when a PIN is configured; rotations keep
+        // whatever unlock state the running process already has.
+        LockManager.lockOnProcessStart(this)
+        handleIntent(intent)
         enableEdgeToEdge()
         setContent {
             DayToDayTheme {
                 AppRoot()
             }
         }
+        requestNotificationPermissionIfNeeded()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val quick = intent?.getStringExtra(EXTRA_QUICK_ADD) ?: return
+        if (quick == "expense" || quick == "income") {
+            QuickAddBus.request(quick)
+        }
+        intent.removeExtra(EXTRA_QUICK_ADD)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            val prefs = getSharedPreferences("daytoday.settings", Context.MODE_PRIVATE)
+            val asked = prefs.getBoolean("notification_permission_asked", false)
+            if (!granted && !asked) {
+                prefs.edit().putBoolean("notification_permission_asked", true).apply()
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            lastBackgroundAt = SystemClock.elapsedRealtime()
+            if (!LockManager.locked.value) {
+                // Re-lock after 30 seconds in the background, even if the activity
+                // is destroyed before the user returns.
+                lockHandler.removeCallbacks(lockRunnable)
+                lockHandler.postDelayed(lockRunnable, LOCK_AFTER_BACKGROUND_MS)
+                (application as DayToDayApp).container.autoBackupIfDue()
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lockHandler.removeCallbacks(lockRunnable)
+        // Re-lock after the app has been in the background for 30 seconds or more.
+        if (!isChangingConfigurations && lastBackgroundAt > 0L &&
+            SystemClock.elapsedRealtime() - lastBackgroundAt >= LOCK_AFTER_BACKGROUND_MS
+        ) {
+            LockManager.lockIfEnabled(this)
+        }
+    }
+
+    override fun onDestroy() {
+        lockHandler.removeCallbacks(lockRunnable)
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_QUICK_ADD = "quick_add"
+        private const val LOCK_AFTER_BACKGROUND_MS = 30_000L
     }
 }

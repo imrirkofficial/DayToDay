@@ -12,6 +12,7 @@ import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.ExpenseRepository
 import com.robin.daytoday.util.AppLanguage
 import com.robin.daytoday.util.AppStrings
+import com.robin.daytoday.util.AutoBackupManager
 import com.robin.daytoday.util.BackupManager
 import com.robin.daytoday.util.CsvExport
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,12 @@ class SettingsViewModel(
     val currencySymbol: StateFlow<String> = settings.currencySymbol
     val monthlyBudget: StateFlow<Long> = settings.monthlyBudget
     val language: StateFlow<AppLanguage> = settings.language
+    val autoBackupEnabled: StateFlow<Boolean> = settings.autoBackupEnabled
+    val autoBackupIntervalHours: StateFlow<Long> = settings.autoBackupIntervalHours
+    val biometricEnabled: StateFlow<Boolean> = settings.biometricEnabled
+
+    private val _backupTick = MutableStateFlow(0)
+    val backupTick: StateFlow<Int> = _backupTick.asStateFlow()
 
     val trashCount: StateFlow<Int> = repo.observeTrashCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -58,6 +65,26 @@ class SettingsViewModel(
     fun setBudget(minor: Long) = settings.setMonthlyBudget(minor)
 
     fun setLanguage(language: AppLanguage) = settings.setLanguage(language)
+
+    fun setAutoBackupEnabled(enabled: Boolean) = settings.setAutoBackupEnabled(enabled)
+
+    fun setAutoBackupIntervalHours(hours: Long) = settings.setAutoBackupIntervalHours(hours)
+
+    fun setBiometricEnabled(enabled: Boolean) = settings.setBiometricEnabled(enabled)
+
+    fun autoBackupNow(context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            _busy.value = true
+            val result = AutoBackupManager.backupNow(appContext)
+            _busy.value = false
+            _backupTick.value = _backupTick.value + 1
+            result.fold(
+                onSuccess = { _message.value = strings.backupSaved(1) },
+                onFailure = { _message.value = strings.backupFailed(it.message ?: "unknown error") }
+            )
+        }
+    }
 
     fun addCategory(name: String, emoji: String, colorArgb: Int) {
         val trimmed = name.trim()

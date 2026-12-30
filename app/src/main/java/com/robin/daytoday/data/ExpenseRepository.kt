@@ -19,7 +19,10 @@ data class CategoryDeleteResult(val movedEntries: Int, val targetName: String)
 class ExpenseRepository(
     private val expenseDao: ExpenseDao,
     private val categoryDao: CategoryDao,
-    private val recurringDao: RecurringDao
+    private val recurringDao: RecurringDao,
+    private val accountDao: AccountDao,
+    private val transferDao: TransferDao,
+    private val budgetDao: BudgetDao
 ) {
 
     // ---------------------------------------------------------------- expenses
@@ -123,6 +126,11 @@ class ExpenseRepository(
             }
         }
 
+        // Accounts named in the file get an account row so balances can track them.
+        rows.map { it.account.trim() }.filter { it.isNotEmpty() }.distinct().forEach { name ->
+            ensureAccount(name, Account.TYPE_OTHER)
+        }
+
         // Earlier rows in the file become slightly newer timestamps so the home
         // list keeps the original (newest first) order for entries on the same day.
         val baseTime = System.currentTimeMillis()
@@ -135,7 +143,7 @@ class ExpenseRepository(
                 createdAt = baseTime - index,
                 isIncome = row.isIncome,
                 description = row.description,
-                account = row.account,
+                account = row.account.ifBlank { Account.DEFAULT_NAME },
                 importBatch = batch
             )
         }
@@ -173,6 +181,7 @@ class ExpenseRepository(
         val moved = expenseDao.countActiveByCategory(category.id)
         expenseDao.reassignCategory(category.id, target.id)
         recurringDao.reassignCategory(category.id, target.id)
+        budgetDao.delete(category.id)
         categoryDao.delete(category)
         return CategoryDeleteResult(movedEntries = moved, targetName = target.name)
     }
@@ -187,6 +196,7 @@ class ExpenseRepository(
         val moved = expenseDao.countActiveByCategory(source.id)
         expenseDao.reassignCategory(source.id, target.id)
         recurringDao.reassignCategory(source.id, target.id)
+        budgetDao.delete(source.id)
         categoryDao.delete(source)
         return moved
     }
@@ -197,11 +207,112 @@ class ExpenseRepository(
         }
     }
 
+    // ---------------------------------------------------------------- accounts
+
+    fun observeAccountList(): Flow<List<Account>> = accountDao.observeAll()
+
+    fun observeTransfers(): Flow<List<Transfer>> = transferDao.observeAll()
+
+    fun observeCategoryBudgets(): Flow<List<CategoryBudget>> = budgetDao.observeAll()
+
+    suspend fun accountsOnce(): List<Account> = accountDao.getAllOnce()
+
+    suspend fun transfersOnce(): List<Transfer> = transferDao.getAllOnce()
+
+    suspend fun categoryBudgetsOnce(): List<CategoryBudget> {
+        // No dedicated getAll query needed: collect the flow's current value via DAO list.
+        return budgetDao.getAllOnce()
+    }
+
+    private suspend fun ensureAccount(name: String, type: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        if (accountDao.findByName(trimmed) != null) return
+        val palette = intArrayOf(
+            0xFF1B5E45.toInt(), 0xFF42A5F5.toInt(), 0xFFAB47BC.toInt(),
+            0xFFEF6C00.toInt(), 0xFF00897B.toInt(), 0xFFC62828.toInt()
+        )
+        val color = palette[(accountDao.count()) % palette.size]
+        accountDao.insert(
+            Account(
+                name = trimmed,
+                type = type,
+                colorArgb = color
+            )
+        )
+    }
+
+    /** Makes sure "Primary Account" exists and every account name used in entries has a row. */
+    suspend fun seedAccountsIfEmpty() {
+        if (accountDao.count() == 0) {
+            accountDao.insert(
+                Account(name = Account.DEFAULT_NAME, type = Account.TYPE_CASH)
+            )
+        }
+        expenseDao.distinctAccountsOnce().forEach { ensureAccount(it, Account.TYPE_OTHER) }
+        recurringDao.getAllOnce().map { it.account }.distinct().forEach {
+            ensureAccount(it, Account.TYPE_OTHER)
+        }
+    }
+
+    suspend fun saveAccount(account: Account): Long {
+        val trimmed = account.name.trim()
+        require(trimmed.isNotEmpty()) { "Account name is required" }
+        if (account.id == 0L) {
+            require(accountDao.findByName(trimmed) == null) { "Duplicate account" }
+            return accountDao.insert(account.copy(name = trimmed))
+        }
+        val existing = accountDao.getAllOnce().firstOrNull { it.id == account.id }
+            ?: error("Account not found")
+        val clash = accountDao.findByName(trimmed)
+        if (clash != null && clash.id != account.id) error("Duplicate account")
+        if (existing.name != trimmed) {
+            // Keep the ledger linked by name: rename everywhere atomically enough.
+            expenseDao.renameAccount(existing.name, trimmed)
+            transferDao.renameFrom(existing.name, trimmed)
+            transferDao.renameTo(existing.name, trimmed)
+            recurringDao.renameAccount(existing.name, trimmed)
+        }
+        accountDao.update(account.copy(name = trimmed))
+        return account.id
+    }
+
+    /**
+     * Deletes an account only when it is neither the primary account nor used by
+     * any entry or transfer. Returns true when it was removed.
+     */
+    suspend fun deleteAccount(account: Account): Boolean {
+        if (account.name == Account.DEFAULT_NAME) return false
+        // Always keep at least one account so entries can never be orphaned.
+        if (accountDao.count() <= 1) return false
+        if (expenseDao.countByAccount(account.name) > 0) return false
+        if (transferDao.countForAccount(account.name) > 0) return false
+        // Recurring templates would recreate entries pointing at a deleted account.
+        if (recurringDao.getAllOnce().any { it.account == account.name }) return false
+        accountDao.delete(account)
+        return true
+    }
+
+    suspend fun addTransfer(transfer: Transfer): Long = transferDao.insert(transfer)
+
+    suspend fun deleteTransfer(transfer: Transfer) = transferDao.delete(transfer)
+
+    // ------------------------------------------------------------------ budgets
+
+    suspend fun setCategoryBudget(categoryId: Long, amountMinor: Long) {
+        if (amountMinor <= 0L) budgetDao.delete(categoryId)
+        else budgetDao.upsert(CategoryBudget(categoryId, amountMinor))
+    }
+
     // --------------------------------------------------------------- recurring
 
     fun observeRecurring(): Flow<List<RecurringExpense>> = recurringDao.observeAll()
 
     suspend fun recurringOnce(): List<RecurringExpense> = recurringDao.enabledOnce()
+
+    suspend fun allRecurringOnce(): List<RecurringExpense> = recurringDao.getAllOnce()
+
+    suspend fun recurringById(id: Long): RecurringExpense? = recurringDao.findById(id)
 
     suspend fun saveRecurring(item: RecurringExpense): Long =
         if (item.id == 0L) recurringDao.insert(item) else {
@@ -212,7 +323,7 @@ class ExpenseRepository(
     suspend fun deleteRecurring(item: RecurringExpense) = recurringDao.delete(item)
 
     /**
-     * Adds one expense per enabled template for the most recent due date that has
+     * Adds one entry per enabled template for the most recent due date that has
      * not been materialised yet. Safe to call on every app start; it is idempotent
      * because [RecurringExpense.lastAddedEpochDay] advances after each insert.
      */
@@ -236,8 +347,12 @@ class ExpenseRepository(
                     Expense(
                         amountMinor = template.amountMinor,
                         categoryId = template.categoryId,
-                        note = template.note.ifBlank { "Recurring" },
-                        dateEpochDay = dueEpochDay
+                        note = template.note.ifBlank {
+                            if (template.isIncome) "Recurring income" else "Recurring"
+                        },
+                        dateEpochDay = dueEpochDay,
+                        isIncome = template.isIncome,
+                        account = template.account.ifBlank { Account.DEFAULT_NAME }
                     )
                 )
                 recurringDao.update(template.copy(lastAddedEpochDay = dueEpochDay))

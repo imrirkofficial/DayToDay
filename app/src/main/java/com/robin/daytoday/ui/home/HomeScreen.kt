@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.data.Expense
+import com.robin.daytoday.ui.budgets.CategoryBudgetRow
 import com.robin.daytoday.util.LocalStrings
 import java.time.LocalDate
 import java.time.YearMonth
@@ -146,6 +147,16 @@ fun HomeScreen(
                     symbol = symbol,
                     onClick = onBudgetClick
                 )
+            }
+
+            if (state.categoryBudgets.isNotEmpty()) {
+                item {
+                    CategoryBudgetCard(
+                        rows = state.categoryBudgets,
+                        symbol = symbol,
+                        onClick = onBudgetClick
+                    )
+                }
             }
 
             if (grouped.isEmpty()) {
@@ -529,6 +540,94 @@ private fun BudgetCard(
                     color = if (over) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryBudgetCard(
+    rows: List<CategoryBudgetRow>,
+    symbol: String,
+    onClick: () -> Unit
+) {
+    val s = LocalStrings.current
+    val overCount = rows.count { it.over }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (overCount > 0) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    s.tr("Category budgets"),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (overCount > 0) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        s.overBudgetCategories(overCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            rows.take(6).forEach { row ->
+                val fraction = (row.spentMinor.toFloat() / row.budgetMinor.coerceAtLeast(1L))
+                    .coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${row.category.emoji}  ${row.category.name}",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Text(
+                            s.format(
+                                "%s of %s",
+                                s.money(row.spentMinor, symbol),
+                                s.money(row.budgetMinor, symbol)
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (row.over) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = if (row.over) MaterialTheme.colorScheme.error
+                        else Color(row.category.colorArgb),
+                        trackColor = MaterialTheme.colorScheme.surface
+                    )
+                    if (row.over) {
+                        Text(
+                            s.overBudget(s.money(row.spentMinor - row.budgetMinor, symbol)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
         }
     }

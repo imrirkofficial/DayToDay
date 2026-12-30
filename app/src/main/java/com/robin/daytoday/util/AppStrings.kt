@@ -54,6 +54,29 @@ class AppStrings(val language: AppLanguage) {
 
     fun expenseAmount(amount: String): String = format("Expense %s", amount)
 
+    fun accountType(type: String): String = tr(
+        when (type) {
+            "CASH" -> "Cash"
+            "BANK" -> "Bank"
+            "MOBILE" -> "Mobile banking"
+            "CARD" -> "Card"
+            else -> "Other"
+        }
+    )
+
+    fun overBudgetCategories(count: Int): String = when {
+        bengali -> "${num(count)}টি ক্যাটাগরি বাজেটের বেশি"
+        count == 1 -> "1 category over budget"
+        else -> "$count categories over budget"
+    }
+
+    fun reminderBody(isIncome: Boolean, label: String, amount: String): String = when {
+        bengali && isIncome -> "আজ আয় যোগ হবে: $label \u2022 $amount"
+        bengali -> "আজ ব্যয় যোগ হবে: $label \u2022 $amount"
+        isIncome -> "Income due today: $label \u2022 $amount"
+        else -> "Expense due today: $label \u2022 $amount"
+    }
+
     // ------------------------------------------------------------------ counts
 
     fun resultsCount(count: Int): String = when {
@@ -374,5 +397,132 @@ private val bengaliText: Map<String, String> = mapOf(
     "Deletes today" to "আজই মুছে যাবে",
     "Entry restored" to "এন্ট্রি ফিরিয়ে আনা হয়েছে",
     "Entry deleted permanently" to "এন্ট্রি স্থায়ীভাবে মুছে ফেলা হয়েছে",
-    "Trash emptied" to "ট্র্যাশ খালি করা হয়েছে"
+    "Trash emptied" to "ট্র্যাশ খালি করা হয়েছে",
+
+    // Accounts & transfers
+    "Add account" to "অ্যাকাউন্ট যোগ করুন",
+    "New account" to "নতুন অ্যাকাউন্ট",
+    "Edit account" to "অ্যাকাউন্ট সম্পাদনা",
+    "Account name" to "অ্যাকাউন্টের নাম",
+    "Account name is required" to "অ্যাকাউন্টের নাম দিন",
+    "An account with this name already exists" to "এই নামে একটি অ্যাকাউন্ট আগেই আছে",
+    "Account type" to "অ্যাকাউন্টের ধরন",
+    "Accounts & transfers" to "অ্যাকাউন্ট ও ট্রান্সফার",
+    "Balances, transfers between accounts" to "ব্যালেন্স ও অ্যাকাউন্টের মধ্যে ট্রান্সফার",
+    "Total balance" to "মোট ব্যালেন্স",
+    "Transfer money" to "টাকা ট্রান্সফার করুন",
+    "Recent transfers" to "সাম্প্রতিক ট্রান্সফার",
+    "No transfers yet" to "এখনো কোনো ট্রান্সফার নেই",
+    "From account" to "যে অ্যাকাউন্ট থেকে",
+    "To account" to "যে অ্যাকাউন্টে",
+    "Pick an account" to "একটি অ্যাকাউন্ট বাছুন",
+    "Same account selected twice" to "একই অ্যাকাউন্ট দুবার নির্বাচন করা হয়েছে",
+    "Transfer saved" to "ট্রান্সফার সংরক্ষিত হয়েছে",
+    "Transfer deleted" to "ট্রান্সফার মুছে ফেলা হয়েছে",
+    "Delete transfer?" to "ট্রান্সফার মুছবেন?",
+    "This transfer will be permanently deleted." to "এই ট্রান্সফার স্থায়ীভাবে মুছে যাবে।",
+    "Delete account?" to "অ্যাকাউন্ট মুছবেন?",
+    "Only accounts without entries or transfers can be deleted." to
+        "শুধু এন্ট্রি বা ট্রান্সফার নেই এমন অ্যাকাউন্ট মুছে ফেলা যায়।",
+    "Account deleted" to "অ্যাকাউন্ট মুছে ফেলা হয়েছে",
+    "Primary account cannot be deleted" to "প্রধান অ্যাকাউন্ট মুছে ফেলা যায় না",
+    "Cannot delete: account has entries or transfers" to
+        "মুছতে পারা যায়নি: অ্যাকাউন্টে এন্ট্রি বা ট্রান্সফার আছে",
+    "Opening balance (%s)" to "প্রারম্ভিক ব্যালেন্স (%s)",
+    "Opening balance is included in the total." to "প্রারম্ভিক ব্যালেন্স মোটের সাথে যোগ হয়।",
+    "Cash" to "ক্যাশ",
+    "Bank" to "ব্যাংক",
+    "Mobile banking" to "মোবাইল ব্যাংকিং",
+    "Card" to "কার্ড",
+    "Other" to "অন্যান্য",
+
+    // Budgets
+    "Budgets" to "বাজেট",
+    "Category budgets" to "ক্যাটাগরি বাজেট",
+    "Set monthly limits per category" to "প্রতি ক্যাটাগরিতে মাসিক সীমা ঠিক করুন",
+    "Tap a category to set its monthly limit" to "মাসিক সীমা ঠিক করতে ক্যাটাগরিতে চাপুন",
+    "Budgeted %s of %s" to "বাজেট %s \u2022 খরচ %s",
+    "%s of %s" to "%s / %s",
+    "%s spent" to "%s ব্যয় হয়েছে",
+    "Leave empty to remove this category budget." to
+        "এই ক্যাটাগরি বাজেট বাদ দিতে খালি রাখুন।",
+
+    // Reports
+    "Report" to "রিপোর্ট",
+    "Monthly" to "মাসিক",
+    "Yearly" to "বার্ষিক",
+    "Monthly report" to "মাসিক রিপোর্ট",
+    "Yearly report" to "বার্ষিক রিপোর্ট",
+    "Month by month" to "মাস অনুযায়ী",
+    "Year by year" to "বছর অনুযায়ী",
+    "Expense by category" to "ক্যাটাগরি অনুযায়ী ব্যয়",
+    "Net" to "নিট",
+    "Net balance" to "নিট ব্যালেন্স",
+    "Summary" to "সারসংক্ষেপ",
+    "Period" to "সময়কাল",
+    "Account balances" to "অ্যাকাউন্টের ব্যালেন্স",
+    "Export PDF" to "PDF এক্সপোর্ট",
+    "Export Excel" to "Excel এক্সপোর্ট",
+    "Report export failed: %s" to "রিপোর্ট এক্সপোর্ট ব্যর্থ: %s",
+
+    // App lock
+    "Security" to "নিরাপত্তা",
+    "App lock" to "অ্যাপ লক",
+    "PIN protects the app when opened" to "খোলার সময় PIN অ্যাপকে সুরক্ষিত রাখে",
+    "Off" to "বন্ধ",
+    "Set PIN" to "PIN ঠিক করুন",
+    "Fingerprint unlock" to "ফিঙ্গারপ্রিন্ট আনলক",
+    "Use fingerprint instead of typing the PIN" to
+        "PIN না লিখে ফিঙ্গারপ্রিন্ট ব্যবহার করুন",
+    "Unlock Day to Day" to "Day to Day আনলক করুন",
+    "Use your fingerprint" to "আপনার ফিঙ্গারপ্রিন্ট ব্যবহার করুন",
+    "Use PIN" to "PIN ব্যবহার করুন",
+    "Enter PIN to unlock" to "আনলক করতে PIN লিখুন",
+    "PIN" to "PIN",
+    "Wrong PIN" to "ভুল PIN",
+    "Unlock" to "আনলক",
+    "Unlock with fingerprint" to "ফিঙ্গারপ্রিন্ট দিয়ে আনলক",
+    "Change PIN" to "PIN পরিবর্তন",
+    "Current PIN" to "বর্তমান PIN",
+    "New PIN (4-6 digits)" to "নতুন PIN (৪-৬ সংখ্যা)",
+    "Confirm new PIN" to "নতুন PIN নিশ্চিত করুন",
+    "A new PIN is required when the app is opened again." to
+        "অ্যাপ আবার খুললে নতুন PIN লাগবে।",
+    "Enter current PIN" to "বর্তমান PIN লিখুন",
+    "PIN must be 4 to 6 digits" to "PIN ৪ থেকে ৬ সংখ্যার হতে হবে",
+    "PINs do not match" to "PIN দুইবার এক হয়নি",
+    "Wrong current PIN" to "বর্তমান PIN ভুল",
+    "Remove lock" to "লক সরান",
+    "App lock enabled" to "অ্যাপ লক চালু হয়েছে",
+    "App lock removed" to "অ্যাপ লক সরানো হয়েছে",
+    "PIN changed" to "PIN পরিবর্তন হয়েছে",
+
+    // Auto backup
+    "Auto backup" to "অটো-ব্যাকআপ",
+    "Automatic backup" to "স্বয়ংক্রিয় ব্যাকআপ",
+    "Daily local copy, newest 7 kept" to "প্রতিদিন স্থানীয় কপি, সর্বশেষ ৭টি রাখা হয়",
+    "Daily" to "প্রতিদিন",
+    "Weekly" to "সাপ্তাহিক",
+    "Last backup: %s" to "শেষ ব্যাকআপ: %s",
+    "%s backups kept" to "%sটি ব্যাকআপ রাখা আছে",
+    "No backups yet" to "এখনো কোনো ব্যাকআপ নেই",
+    "Backup now" to "এখনই ব্যাকআপ",
+
+    // Recurring transactions
+    "Recurring" to "নিয়মিত",
+    "Recurring transactions" to "নিয়মিত লেনদেন",
+    "Open recurring transactions" to "নিয়মিত লেনদেন খুলুন",
+    "Bills, rent, salary and subscriptions" to "বিল, ভাড়া, বেতন ও সাবস্ক্রিপশন",
+    "Add recurring transaction" to "নিয়মিত লেনদেন যোগ করুন",
+    "New recurring transaction" to "নতুন নিয়মিত লেনদেন",
+    "Edit recurring transaction" to "নিয়মিত লেনদেন সম্পাদনা",
+    "Bills, rent, salary and subscriptions are added automatically on the chosen day each month." to
+        "বিল, ভাড়া, বেতন ও সাবস্ক্রিপশন প্রতি মাসে নির্বাচিত দিনে স্বয়ংক্রিয়ভাবে যোগ হয়।",
+    "Nothing scheduled yet. Tap + to add a bill, rent, salary or a subscription." to
+        "এখনো কিছু নেই। বিল, ভাড়া, বেতন বা সাবস্ক্রিপশন যোগ করতে + চাপুন।",
+    "Reminder" to "রিমাইন্ডার",
+    "Reminder on" to "রিমাইন্ডার চালু",
+    "Notify on the chosen day at 9:00" to "নির্বাচিত দিনে সকাল ৯টায় জানানো হবে",
+    "Recurring expense due today" to "আজ নিয়মিত ব্যয়ের দিন",
+    "Recurring income due today" to "আজ নিয়মিত আয়ের দিন"
 )

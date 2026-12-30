@@ -119,4 +119,15 @@ interface ExpenseDao {
 
     @Query("DELETE FROM expenses")
     suspend fun deleteAll()
+
+    // ---------------------------------------------------------- accounts support
+
+    @Query("SELECT DISTINCT account FROM expenses WHERE deletedAt IS NULL AND account <> '' ORDER BY account COLLATE NOCASE ASC")
+    suspend fun distinctAccountsOnce(): List<String>
+
+    @Query("SELECT COUNT(*) FROM expenses WHERE account = :account")
+    suspend fun countByAccount(account: String): Int
+
+    @Query("UPDATE expenses SET account = :to WHERE account = :from")
+    suspend fun renameAccount(from: String, to: String)
 }

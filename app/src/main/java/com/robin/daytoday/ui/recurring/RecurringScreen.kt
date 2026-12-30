@@ -9,18 +9,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -45,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.robin.daytoday.data.Account
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.RecurringExpense
 import com.robin.daytoday.util.LocalStrings
@@ -59,6 +63,7 @@ fun RecurringScreen(
 ) {
     val items by viewModel.items.collectAsState()
     val categories by viewModel.categories.collectAsState()
+    val accounts by viewModel.accounts.collectAsState()
     val s = LocalStrings.current
 
     var editing by remember { mutableStateOf<RecurringExpense?>(null) }
@@ -69,7 +74,7 @@ fun RecurringScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(s.tr("Recurring expenses")) },
+                title = { Text(s.tr("Recurring transactions")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -92,7 +97,7 @@ fun RecurringScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = s.tr("Add recurring expense"))
+                Icon(Icons.Default.Add, contentDescription = s.tr("Add recurring transaction"))
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -107,7 +112,7 @@ fun RecurringScreen(
             item {
                 Text(
                     s.tr(
-                        "Bills, rent and subscriptions are added automatically on the " +
+                        "Bills, rent, salary and subscriptions are added automatically on the " +
                             "chosen day each month."
                     ),
                     style = MaterialTheme.typography.bodySmall,
@@ -119,7 +124,7 @@ fun RecurringScreen(
                 item {
                     Text(
                         s.tr(
-                            "Nothing scheduled yet. Tap + to add rent, internet or a subscription."
+                            "Nothing scheduled yet. Tap + to add a bill, rent, salary or a subscription."
                         ),
                         modifier = Modifier.padding(top = 32.dp),
                         style = MaterialTheme.typography.bodyMedium,
@@ -152,15 +157,27 @@ fun RecurringScreen(
                             )
                             Text(
                                 text = s.dayLabel(item.dayOfMonth) +
-                                    if (item.note.isNotBlank()) " \u2022 ${item.note}" else "",
+                                    " \u2022 " + s.tr(if (item.isIncome) "Income" else "Expense") +
+                                    (if (item.note.isNotBlank()) " \u2022 ${item.note}" else ""),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        if (item.reminderEnabled && item.enabled) {
+                            Icon(
+                                Icons.Default.NotificationsActive,
+                                contentDescription = s.tr("Reminder on"),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         Text(
-                            s.money(item.amountMinor, symbol),
+                            text = (if (item.isIncome) "+" else "") +
+                                s.money(item.amountMinor, symbol),
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (item.isIncome) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.padding(horizontal = 4.dp))
                         Switch(
@@ -177,6 +194,7 @@ fun RecurringScreen(
         RecurringEditorDialog(
             symbol = symbol,
             categories = categories,
+            accounts = accounts,
             existing = editing,
             onDismiss = { showEditor = false },
             onDelete = { item ->
@@ -196,6 +214,7 @@ fun RecurringScreen(
 private fun RecurringEditorDialog(
     symbol: String,
     categories: List<Category>,
+    accounts: List<String>,
     existing: RecurringExpense?,
     onDismiss: () -> Unit,
     onDelete: (RecurringExpense) -> Unit,
@@ -210,18 +229,44 @@ private fun RecurringEditorDialog(
     var categoryId by remember {
         mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id ?: -1L)
     }
+    var isIncome by remember { mutableStateOf(existing?.isIncome ?: false) }
+    var account by remember {
+        mutableStateOf(
+            existing?.account ?: Account.DEFAULT_NAME.takeIf { it in accounts }
+                ?: accounts.firstOrNull() ?: Account.DEFAULT_NAME
+        )
+    }
+    var reminder by remember { mutableStateOf(existing?.reminderEnabled ?: true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (existing == null) s.tr("New recurring expense")
-                else s.tr("Edit recurring expense")
+                if (existing == null) s.tr("New recurring transaction")
+                else s.tr("Edit recurring transaction")
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !isIncome,
+                        onClick = { isIncome = false },
+                        label = { Text(s.tr("Expense")) }
+                    )
+                    FilterChip(
+                        selected = isIncome,
+                        onClick = { isIncome = true },
+                        label = { Text(s.tr("Income")) }
+                    )
+                }
+
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { value ->
@@ -263,12 +308,35 @@ private fun RecurringEditorDialog(
                     }
                 }
 
+                Text(s.tr("Account"), style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    accounts.forEach { name ->
+                        FilterChip(
+                            selected = account == name,
+                            onClick = { account = name },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(60) },
                     label = { Text(s.tr("Note (optional)")) },
                     singleLine = true
                 )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(s.tr("Reminder"), style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            s.tr("Notify on the chosen day at 9:00"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = reminder, onCheckedChange = { reminder = it })
+                }
 
                 error?.let {
                     Text(
@@ -295,7 +363,10 @@ private fun RecurringEditorDialog(
                             note = note.trim(),
                             dayOfMonth = dayValue,
                             enabled = existing?.enabled ?: true,
-                            lastAddedEpochDay = existing?.lastAddedEpochDay ?: 0L
+                            lastAddedEpochDay = existing?.lastAddedEpochDay ?: 0L,
+                            isIncome = isIncome,
+                            account = account.ifBlank { Account.DEFAULT_NAME },
+                            reminderEnabled = reminder
                         )
                     )
                 }

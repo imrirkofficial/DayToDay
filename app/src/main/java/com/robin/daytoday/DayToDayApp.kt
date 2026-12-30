@@ -5,13 +5,18 @@ import android.content.Context
 import com.robin.daytoday.data.AppDatabase
 import com.robin.daytoday.data.ExpenseRepository
 import com.robin.daytoday.util.AppLanguage
+import com.robin.daytoday.util.AutoBackupManager
+import com.robin.daytoday.util.ReminderScheduler
+import com.robin.daytoday.widget.DayToDayWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Simple preferences holder. Kept dependency free on purpose. */
 class AppSettings(context: Context) {
@@ -30,6 +35,15 @@ class AppSettings(context: Context) {
     )
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
+    private val _autoBackupEnabled = MutableStateFlow(prefs.getBoolean(KEY_AUTO_BACKUP, true))
+    val autoBackupEnabled: StateFlow<Boolean> = _autoBackupEnabled.asStateFlow()
+
+    private val _autoBackupIntervalHours = MutableStateFlow(prefs.getLong(KEY_AUTO_INTERVAL, 24L))
+    val autoBackupIntervalHours: StateFlow<Long> = _autoBackupIntervalHours.asStateFlow()
+
+    private val _biometricEnabled = MutableStateFlow(prefs.getBoolean(KEY_BIOMETRIC, true))
+    val biometricEnabled: StateFlow<Boolean> = _biometricEnabled.asStateFlow()
+
     fun setCurrencySymbol(symbol: String) {
         prefs.edit().putString(KEY_CURRENCY, symbol).apply()
         _currencySymbol.value = symbol
@@ -45,30 +59,94 @@ class AppSettings(context: Context) {
         _language.value = language
     }
 
+    fun setAutoBackupEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_BACKUP, enabled).apply()
+        _autoBackupEnabled.value = enabled
+    }
+
+    fun setAutoBackupIntervalHours(hours: Long) {
+        prefs.edit().putLong(KEY_AUTO_INTERVAL, hours).apply()
+        _autoBackupIntervalHours.value = hours
+    }
+
+    fun setBiometricEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BIOMETRIC, enabled).apply()
+        _biometricEnabled.value = enabled
+    }
+
     private companion object {
         const val KEY_CURRENCY = "currency_symbol"
         const val KEY_BUDGET = "monthly_budget"
         const val KEY_LANGUAGE = "language"
+        const val KEY_AUTO_BACKUP = "auto_backup_enabled"
+        const val KEY_AUTO_INTERVAL = "auto_backup_interval_hours"
+        const val KEY_BIOMETRIC = "biometric_enabled"
     }
 }
 
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
     private val database = AppDatabase.get(context)
     val repository = ExpenseRepository(
         database.expenseDao(),
         database.categoryDao(),
-        database.recurringDao()
+        database.recurringDao(),
+        database.accountDao(),
+        database.transferDao(),
+        database.budgetDao()
     )
     val settings = AppSettings(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun bootstrap() {
+        ReminderScheduler.ensureChannel(context)
         scope.launch {
             repository.seedDefaultsIfEmpty()
+            repository.seedAccountsIfEmpty()
             repository.purgeExpiredTrash()
             repository.materializeRecurring()
+            repository.seedAccountsIfEmpty()
+            ReminderScheduler.scheduleAll(context)
+            autoBackupIfDue()
+        }
+        // Keep the home-screen widget in sync with the current month's totals.
+        scope.launch {
+            combine(
+                repository.observeAllExpenses(),
+                settings.currencySymbol,
+                settings.language
+            ) { expenses, symbol, language ->
+                val now = LocalDate.now()
+                val month = now.withDayOfMonth(1)
+                val start = month.toEpochDay()
+                val end = month.plusMonths(1).minusDays(1).toEpochDay()
+                val inMonth = expenses.filter { it.dateEpochDay in start..end }
+                WidgetSnapshot(
+                    incomeMinor = inMonth.filter { it.isIncome }.sumOf { it.amountMinor },
+                    expenseMinor = inMonth.filter { !it.isIncome }.sumOf { it.amountMinor },
+                    symbol = symbol,
+                    language = language
+                )
+            }.collect { snapshot ->
+                DayToDayWidget.updateAll(context, snapshot)
+            }
         }
     }
+
+    /** Rotating local backup, throttled to the configured interval. */
+    fun autoBackupIfDue() {
+        if (!settings.autoBackupEnabled.value) return
+        val interval = settings.autoBackupIntervalHours.value
+        scope.launch { AutoBackupManager.maybeRun(context, interval) }
+    }
+}
+
+data class WidgetSnapshot(
+    val incomeMinor: Long,
+    val expenseMinor: Long,
+    val symbol: String,
+    val language: AppLanguage
+) {
+    val netMinor: Long get() = incomeMinor - expenseMinor
 }
 
 class DayToDayApp : Application() {

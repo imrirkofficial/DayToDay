@@ -27,6 +27,7 @@ data class EntryUiState(
     val categoryId: Long = -1L,
     val date: LocalDate = LocalDate.now(),
     val categories: List<Category> = emptyList(),
+    val accounts: List<String> = listOf("Primary Account"),
     val error: EntryError? = null,
     val saved: Boolean = false,
     val deleted: Boolean = false,
@@ -36,7 +37,8 @@ data class EntryUiState(
 
 class EntryViewModel(
     private val repo: ExpenseRepository,
-    private val expenseId: Long
+    private val expenseId: Long,
+    initialIncome: Boolean = false
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EntryUiState())
@@ -47,17 +49,23 @@ class EntryViewModel(
     init {
         viewModelScope.launch {
             val categories = repo.categoriesOnce()
+            val accountNames = repo.accountsOnce().map { it.name }
+                .ifEmpty { listOf("Primary Account") }
             val existing = if (expenseId > 0L) repo.expenseById(expenseId) else null
             existingExpense = existing
+            val defaultAccount = "Primary Account".takeIf { it in accountNames }
+                ?: accountNames.firstOrNull()
+                ?: "Primary Account"
             _state.update {
                 it.copy(
                     categories = categories,
+                    accounts = accountNames,
                     isEditing = existing != null,
                     amountText = existing?.let { e -> Money.formatPlain(e.amountMinor) } ?: "",
                     note = existing?.note ?: "",
                     description = existing?.description ?: "",
-                    account = existing?.account ?: "Primary Account",
-                    isIncome = existing?.isIncome ?: false,
+                    account = existing?.account ?: defaultAccount,
+                    isIncome = existing?.isIncome ?: initialIncome,
                     categoryId = existing?.categoryId ?: categories.firstOrNull()?.id ?: -1L,
                     date = existing?.let { e -> LocalDate.ofEpochDay(e.dateEpochDay) } ?: LocalDate.now(),
                     loading = false
@@ -144,8 +152,9 @@ class EntryViewModel(
     }
 
     companion object {
-        fun factory(repo: ExpenseRepository, expenseId: Long) = viewModelFactory {
-            initializer { EntryViewModel(repo, expenseId) }
-        }
+        fun factory(repo: ExpenseRepository, expenseId: Long, initialIncome: Boolean = false) =
+            viewModelFactory {
+                initializer { EntryViewModel(repo, expenseId, initialIncome) }
+            }
     }
 }

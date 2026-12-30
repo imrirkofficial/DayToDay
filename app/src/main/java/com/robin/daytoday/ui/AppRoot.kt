@@ -31,13 +31,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.robin.daytoday.QuickAddBus
 import com.robin.daytoday.appContainer
+import com.robin.daytoday.ui.accounts.AccountsScreen
+import com.robin.daytoday.ui.accounts.AccountsViewModel
+import com.robin.daytoday.ui.budgets.BudgetsScreen
+import com.robin.daytoday.ui.budgets.BudgetsViewModel
 import com.robin.daytoday.ui.entry.EntryScreen
 import com.robin.daytoday.ui.entry.EntryViewModel
 import com.robin.daytoday.ui.home.HomeScreen
 import com.robin.daytoday.ui.home.HomeViewModel
+import com.robin.daytoday.ui.lock.LockScreen
 import com.robin.daytoday.ui.recurring.RecurringScreen
 import com.robin.daytoday.ui.recurring.RecurringViewModel
+import com.robin.daytoday.ui.report.ReportScreen
+import com.robin.daytoday.ui.report.ReportViewModel
 import com.robin.daytoday.ui.search.SearchScreen
 import com.robin.daytoday.ui.search.SearchViewModel
 import com.robin.daytoday.ui.settings.SettingsScreen
@@ -48,6 +56,7 @@ import com.robin.daytoday.ui.trash.TrashScreen
 import com.robin.daytoday.ui.trash.TrashViewModel
 import com.robin.daytoday.util.AppStrings
 import com.robin.daytoday.util.LocalStrings
+import com.robin.daytoday.util.LockManager
 
 private const val ROUTE_HOME = "home"
 private const val ROUTE_STATS = "stats"
@@ -56,6 +65,9 @@ private const val ROUTE_ENTRY = "entry"
 private const val ROUTE_SEARCH = "search"
 private const val ROUTE_RECURRING = "recurring"
 private const val ROUTE_TRASH = "trash"
+private const val ROUTE_ACCOUNTS = "accounts"
+private const val ROUTE_BUDGETS = "budgets"
+private const val ROUTE_REPORT = "report"
 
 private data class TabItem(
     val route: String,
@@ -71,6 +83,7 @@ fun AppRoot() {
     val symbol by container.settings.currencySymbol.collectAsState()
     val language by container.settings.language.collectAsState()
     val strings = remember(language) { AppStrings(language) }
+    val locked by LockManager.locked.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     // App-level snackbar so Undo survives navigating back from the entry screen.
@@ -85,25 +98,50 @@ fun AppRoot() {
         }
     }
 
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = currentRoute == ROUTE_HOME ||
-        currentRoute == ROUTE_STATS ||
-        currentRoute == ROUTE_SETTINGS
-
-    val tabs = listOf(
-        TabItem(ROUTE_HOME, strings.tr("Home")) {
-            Icon(Icons.Default.Home, contentDescription = null)
-        },
-        TabItem(ROUTE_STATS, strings.tr("Stats")) {
-            Icon(Icons.Default.BarChart, contentDescription = null)
-        },
-        TabItem(ROUTE_SETTINGS, strings.tr("Settings")) {
-            Icon(Icons.Default.Settings, contentDescription = null)
-        }
-    )
-
     CompositionLocalProvider(LocalStrings provides strings) {
+        if (locked) {
+            LockScreen()
+            return@CompositionLocalProvider
+        }
+
+        // Launcher shortcuts, the widget and notifications request quick add here.
+        // While the app is locked the request stays pending until it is unlocked.
+        LaunchedEffect(Unit) {
+            QuickAddBus.requests.collect { type ->
+                if (type == "expense" || type == "income") {
+                    // If an entry form is already open, replace it so a fresh
+                    // view model picks up the requested income/expense type.
+                    if (navController.currentDestination?.route ==
+                        "$ROUTE_ENTRY?id={id}&type={type}"
+                    ) {
+                        navController.popBackStack()
+                    }
+                    navController.navigate("$ROUTE_ENTRY?type=$type") {
+                        launchSingleTop = true
+                    }
+                    QuickAddBus.consume()
+                }
+            }
+        }
+
+        val backStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = backStackEntry?.destination?.route
+        val showBottomBar = currentRoute == ROUTE_HOME ||
+            currentRoute == ROUTE_STATS ||
+            currentRoute == ROUTE_SETTINGS
+
+        val tabs = listOf(
+            TabItem(ROUTE_HOME, strings.tr("Home")) {
+                Icon(Icons.Default.Home, contentDescription = null)
+            },
+            TabItem(ROUTE_STATS, strings.tr("Stats")) {
+                Icon(Icons.Default.BarChart, contentDescription = null)
+            },
+            TabItem(ROUTE_SETTINGS, strings.tr("Settings")) {
+                Icon(Icons.Default.Settings, contentDescription = null)
+            }
+        )
+
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -144,10 +182,10 @@ fun AppRoot() {
                     HomeScreen(
                         symbol = symbol,
                         viewModel = homeViewModel,
-                        onAddClick = { navController.navigate(ROUTE_ENTRY) },
+                        onAddClick = { navController.navigate("$ROUTE_ENTRY?type=expense") },
                         onExpenseClick = { id -> navController.navigate("$ROUTE_ENTRY?id=$id") },
                         onSearchClick = { navController.navigate(ROUTE_SEARCH) },
-                        onBudgetClick = { navController.navigate(ROUTE_SETTINGS) }
+                        onBudgetClick = { navController.navigate(ROUTE_BUDGETS) }
                     )
                 }
 
@@ -155,7 +193,11 @@ fun AppRoot() {
                     val statsViewModel: StatsViewModel = viewModel(
                         factory = StatsViewModel.factory(container.repository)
                     )
-                    StatsScreen(symbol = symbol, viewModel = statsViewModel)
+                    StatsScreen(
+                        symbol = symbol,
+                        viewModel = statsViewModel,
+                        onOpenReport = { navController.navigate(ROUTE_REPORT) }
+                    )
                 }
 
                 composable(ROUTE_SETTINGS) {
@@ -165,7 +207,41 @@ fun AppRoot() {
                     SettingsScreen(
                         viewModel = settingsViewModel,
                         onOpenRecurring = { navController.navigate(ROUTE_RECURRING) },
-                        onOpenTrash = { navController.navigate(ROUTE_TRASH) }
+                        onOpenTrash = { navController.navigate(ROUTE_TRASH) },
+                        onOpenBudgets = { navController.navigate(ROUTE_BUDGETS) },
+                        onOpenAccounts = { navController.navigate(ROUTE_ACCOUNTS) }
+                    )
+                }
+
+                composable(ROUTE_ACCOUNTS) {
+                    val accountsViewModel: AccountsViewModel = viewModel(
+                        factory = AccountsViewModel.factory(container.repository)
+                    )
+                    AccountsScreen(
+                        symbol = symbol,
+                        viewModel = accountsViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(ROUTE_BUDGETS) {
+                    val budgetsViewModel: BudgetsViewModel = viewModel(
+                        factory = BudgetsViewModel.factory(container.repository, container.settings)
+                    )
+                    BudgetsScreen(
+                        symbol = symbol,
+                        viewModel = budgetsViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(ROUTE_REPORT) {
+                    val reportViewModel: ReportViewModel = viewModel(
+                        factory = ReportViewModel.factory(container.repository, container.settings)
+                    )
+                    ReportScreen(
+                        viewModel = reportViewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
 
@@ -183,7 +259,10 @@ fun AppRoot() {
 
                 composable(ROUTE_RECURRING) {
                     val recurringViewModel: RecurringViewModel = viewModel(
-                        factory = RecurringViewModel.factory(container.repository)
+                        factory = RecurringViewModel.factory(
+                            container.repository,
+                            context.applicationContext
+                        )
                     )
                     RecurringScreen(
                         symbol = symbol,
@@ -204,15 +283,26 @@ fun AppRoot() {
                 }
 
                 composable(
-                    route = "$ROUTE_ENTRY?id={id}",
-                    arguments = listOf(navArgument("id") {
-                        type = NavType.LongType
-                        defaultValue = 0L
-                    })
+                    route = "$ROUTE_ENTRY?id={id}&type={type}",
+                    arguments = listOf(
+                        navArgument("id") {
+                            type = NavType.LongType
+                            defaultValue = 0L
+                        },
+                        navArgument("type") {
+                            type = NavType.StringType
+                            defaultValue = "expense"
+                        }
+                    )
                 ) { entry ->
                     val id = entry.arguments?.getLong("id") ?: 0L
+                    val type = entry.arguments?.getString("type") ?: "expense"
                     val entryViewModel: EntryViewModel = viewModel(
-                        factory = EntryViewModel.factory(container.repository, id)
+                        factory = EntryViewModel.factory(
+                            container.repository,
+                            id,
+                            initialIncome = type == "income"
+                        )
                     )
                     EntryScreen(
                         symbol = symbol,
