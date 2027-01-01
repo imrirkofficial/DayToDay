@@ -37,8 +37,12 @@ import com.robin.daytoday.ui.accounts.AccountsScreen
 import com.robin.daytoday.ui.accounts.AccountsViewModel
 import com.robin.daytoday.ui.budgets.BudgetsScreen
 import com.robin.daytoday.ui.budgets.BudgetsViewModel
+import com.robin.daytoday.ui.debts.DebtsScreen
+import com.robin.daytoday.ui.debts.DebtsViewModel
 import com.robin.daytoday.ui.entry.EntryScreen
 import com.robin.daytoday.ui.entry.EntryViewModel
+import com.robin.daytoday.ui.goals.GoalsScreen
+import com.robin.daytoday.ui.goals.GoalsViewModel
 import com.robin.daytoday.ui.home.HomeScreen
 import com.robin.daytoday.ui.home.HomeViewModel
 import com.robin.daytoday.ui.lock.LockScreen
@@ -68,6 +72,8 @@ private const val ROUTE_TRASH = "trash"
 private const val ROUTE_ACCOUNTS = "accounts"
 private const val ROUTE_BUDGETS = "budgets"
 private const val ROUTE_REPORT = "report"
+private const val ROUTE_GOALS = "goals"
+private const val ROUTE_DEBTS = "debts"
 
 private data class TabItem(
     val route: String,
@@ -185,7 +191,9 @@ fun AppRoot() {
                         onAddClick = { navController.navigate("$ROUTE_ENTRY?type=expense") },
                         onExpenseClick = { id -> navController.navigate("$ROUTE_ENTRY?id=$id") },
                         onSearchClick = { navController.navigate(ROUTE_SEARCH) },
-                        onBudgetClick = { navController.navigate(ROUTE_BUDGETS) }
+                        onBudgetClick = { navController.navigate(ROUTE_BUDGETS) },
+                        onGoalsClick = { navController.navigate(ROUTE_GOALS) },
+                        onDebtsClick = { navController.navigate(ROUTE_DEBTS) }
                     )
                 }
 
@@ -209,7 +217,31 @@ fun AppRoot() {
                         onOpenRecurring = { navController.navigate(ROUTE_RECURRING) },
                         onOpenTrash = { navController.navigate(ROUTE_TRASH) },
                         onOpenBudgets = { navController.navigate(ROUTE_BUDGETS) },
-                        onOpenAccounts = { navController.navigate(ROUTE_ACCOUNTS) }
+                        onOpenAccounts = { navController.navigate(ROUTE_ACCOUNTS) },
+                        onOpenGoals = { navController.navigate(ROUTE_GOALS) },
+                        onOpenDebts = { navController.navigate(ROUTE_DEBTS) }
+                    )
+                }
+
+                composable(ROUTE_GOALS) {
+                    val goalsViewModel: GoalsViewModel = viewModel(
+                        factory = GoalsViewModel.factory(container.repository)
+                    )
+                    GoalsScreen(
+                        symbol = symbol,
+                        viewModel = goalsViewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(ROUTE_DEBTS) {
+                    val debtsViewModel: DebtsViewModel = viewModel(
+                        factory = DebtsViewModel.factory(container.repository)
+                    )
+                    DebtsScreen(
+                        symbol = symbol,
+                        viewModel = debtsViewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
 

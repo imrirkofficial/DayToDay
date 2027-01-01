@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v1.4.0**.
+were taken from any third-party app. Current release: **v1.5.0**.
 
 ## Stack
 
@@ -13,7 +13,7 @@ were taken from any third-party app. Current release: **v1.4.0**.
 | Language | Kotlin 2.2 |
 | UI | Jetpack Compose + Material 3 |
 | Navigation | Navigation Compose |
-| Storage | Room 2.7 (SQLite), schema v5 |
+| Storage | Room 2.7 (SQLite), schema v6 |
 | Build | Gradle 8.14.3 + AGP 8.12 |
 | Min / Target SDK | 26 / 36 |
 
@@ -86,6 +86,20 @@ were taken from any third-party app. Current release: **v1.4.0**.
 - Donut chart of spending by category on the statistics screen
 - Daily trend bar chart
 - Per-category share list with percentages
+- **6-month income vs expense trend** bar chart with month labels
+
+### Savings goals and debts
+- **Savings goals** with target amount, optional deadline, emoji and colour;
+  progress bar, saved amount, remaining amount and completed state
+- Add money to a goal or withdraw from it (withdrawals cannot exceed what was
+  saved); saving and withdrawing do not count as income or expense
+- **Debts & lending** ledger for money lent (receivable) or borrowed (payable)
+  with person, amount, note and optional due date
+- Record partial or full repayments; outstanding amounts and paid progress bars
+  are derived from payment history; open and settled tabs; totals for money to
+  receive and money to repay
+- Delete goals or debts with confirmation; account balances are unaffected
+- Planning cards on Home and rows in **Settings → Planning** open both screens
 
 ### Recurring transactions
 - Templates for **both expenses and income** (rent, bills, subscriptions,
@@ -161,7 +175,7 @@ app/src/main/java/com/robin/daytoday/
 ├── DayToDayApp.kt          Application, AppContainer, AppSettings, widget sync
 ├── MainActivity.kt         Locale, app-lock lifecycle, quick-add intents
 ├── data/                   Room entities/DAOs (expenses, categories, recurring,
-│                           accounts, transfers, category budgets), migrations, repository
+│                           accounts, transfers, category budgets, savings goals, debts), migrations, repository
 ├── widget/
 │   └── DayToDayWidget.kt   Home-screen widget provider + RemoteViews updates
 ├── ui/
@@ -172,6 +186,8 @@ app/src/main/java/com/robin/daytoday/
 │   ├── entry/              Add / edit expense or income (account chips)
 │   ├── accounts/           Account balances, add/edit/delete, transfers
 │   ├── budgets/            Monthly + per-category budgets and progress
+│   ├── goals/              Savings goals, add/withdraw contributions
+│   ├── debts/              Lending/borrowing ledger and repayments
 │   ├── report/             Monthly/yearly reports, PDF/Excel export
 │   ├── lock/               PIN / fingerprint lock screen
 │   ├── stats/              Statistics and charts, Report shortcut
@@ -328,7 +344,7 @@ All data stays locally on the phone (no network permission, no account):
 
 | Store | Location | Contents |
 |---|---|---|
-| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets` |
+| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets`, `savings_goals`, `goal_contributions`, `debts`, `debt_payments` |
 | Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `notification_permission_asked` |
 | App lock | `shared_prefs/daytoday.lock.xml` | `pin_salt` + `pin_hash` (SHA-256 of salt + PIN); no plain PIN stored |
 | Auto backups | `files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip` | ZIP copies of the database, newest 7 kept |
@@ -360,6 +376,7 @@ All data stays locally on the phone (no network permission, no account):
 | 3 | `expenses.isIncome`, `description`, `account`, `importBatch` (`MIGRATION_2_3` in `AppDatabase.kt`) |
 | 4 | `expenses.deletedAt` for Trash / soft delete (`MIGRATION_3_4` in `AppDatabase.kt`) |
 | 5 | `recurring.isIncome`, `account`, `reminderEnabled`; new `accounts` (unique name index, seeded with Primary Account + existing ledger account names), `transfers`, `category_budgets` tables (`MIGRATION_4_5` in `AppDatabase.kt`) |
+| 6 | `savings_goals`, `goal_contributions`, `debts`, `debt_payments` tables for savings goals and lending/borrowing (`MIGRATION_5_6` in `AppDatabase.kt`) |
 
 ## Publishing checklist
 

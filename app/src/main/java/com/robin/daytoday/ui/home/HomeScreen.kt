@@ -61,7 +61,9 @@ fun HomeScreen(
     onAddClick: () -> Unit,
     onExpenseClick: (Long) -> Unit,
     onSearchClick: () -> Unit,
-    onBudgetClick: () -> Unit
+    onBudgetClick: () -> Unit,
+    onGoalsClick: () -> Unit,
+    onDebtsClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val s = LocalStrings.current
@@ -159,6 +161,19 @@ fun HomeScreen(
                 }
             }
 
+            item {
+                PlanningOverviewCard(
+                    savedMinor = state.savedMinor,
+                    goalCount = state.goalCount,
+                    completedGoalCount = state.completedGoalCount,
+                    receivableMinor = state.receivableMinor,
+                    payableMinor = state.payableMinor,
+                    symbol = symbol,
+                    onGoalsClick = onGoalsClick,
+                    onDebtsClick = onDebtsClick
+                )
+            }
+
             if (grouped.isEmpty()) {
                 item {
                     EmptyState()
@@ -181,6 +196,87 @@ fun HomeScreen(
                         onClick = { onExpenseClick(expense.id) }
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanningOverviewCard(
+    savedMinor: Long,
+    goalCount: Int,
+    completedGoalCount: Int,
+    receivableMinor: Long,
+    payableMinor: Long,
+    symbol: String,
+    onGoalsClick: () -> Unit,
+    onDebtsClick: () -> Unit
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Card(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onGoalsClick),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    "\uD83C\uDFAF " + s.tr("Savings goals"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    s.money(savedMinor, symbol),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    s.format(
+                        "%s of %s goals",
+                        s.num(completedGoalCount),
+                        s.num(goalCount)
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Card(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onDebtsClick),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    "\uD83E\uDD1D " + s.tr("Debts & lending"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    s.tr("To receive") + ": " + s.money(receivableMinor, symbol),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    s.tr("To repay") + ": " + s.money(payableMinor, symbol),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }

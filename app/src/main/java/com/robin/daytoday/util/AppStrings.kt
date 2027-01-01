@@ -121,6 +121,9 @@ class AppStrings(val language: AppLanguage) {
     fun monthYear(month: YearMonth): String =
         "${monthsFull()[month.monthValue - 1]} ${num(month.year)}"
 
+    /** Short chart label: "Dec" / "ডিসে" */
+    fun monthShort(month: YearMonth): String = monthsShort()[month.monthValue - 1]
+
     /** Day separator on Home: Today / Yesterday / "23 Aug, Sat". */
     fun dayHeader(date: LocalDate, today: LocalDate): String = when (date) {
         today -> tr("Today")
@@ -524,5 +527,81 @@ private val bengaliText: Map<String, String> = mapOf(
     "Reminder on" to "রিমাইন্ডার চালু",
     "Notify on the chosen day at 9:00" to "নির্বাচিত দিনে সকাল ৯টায় জানানো হবে",
     "Recurring expense due today" to "আজ নিয়মিত ব্যয়ের দিন",
-    "Recurring income due today" to "আজ নিয়মিত আয়ের দিন"
+    "Recurring income due today" to "আজ নিয়মিত আয়ের দিন",
+
+    // Planning (v1.5): savings goals and debts
+    "Planning" to "পরিকল্পনা",
+    "Savings goals" to "সঞ্চয়ের লক্ষ্য",
+    "Track progress toward your targets" to "লক্ষ্যের দিকে এগোনো দেখুন",
+    "Total saved" to "মোট সঞ্চয়",
+    "%s of %s goals completed" to "%s / %sটি লক্ষ্য পূরণ",
+    "%s of %s goals" to "%s / %sটি লক্ষ্য",
+    "No savings goals yet" to "এখনো কোনো সঞ্চয়ের লক্ষ্য নেই",
+    "Tap + to create a goal and start setting money aside." to
+        "লক্ষ্য তৈরি করতে + চাপুন এবং টাকা জমাতে শুরু করুন।",
+    "Add goal" to "লক্ষ্য যোগ করুন",
+    "New goal" to "নতুন লক্ষ্য",
+    "Edit goal" to "লক্ষ্য সম্পাদনা",
+    "Delete goal" to "লক্ষ্য মুছুন",
+    "Goal name" to "লক্ষ্যের নাম",
+    "Goal name is required" to "লক্ষ্যের নাম দিন",
+    "Target amount (%s)" to "লক্ষ্য পরিমাণ (%s)",
+    "Set target date (optional)" to "লক্ষ্য তারিখ (ঐচ্ছিক)",
+    "Target date: %s" to "লক্ষ্য তারিখ: %s",
+    "Completed" to "অর্জিত",
+    "Add money" to "টাকা জমা করুন",
+    "Withdraw" to "টাকা তোলুন",
+    "Saved so far: %s" to "এখন পর্যন্ত জমা: %s",
+    "%s left" to "%s বাকি",
+    "Add money to goal" to "লক্ষ্যে টাকা জমা",
+    "Withdraw from goal" to "লক্ষ্য থেকে টাকা তোলা",
+    "Goal added" to "লক্ষ্য যোগ হয়েছে",
+    "Goal updated" to "লক্ষ্য আপডেট হয়েছে",
+    "Goal deleted" to "লক্ষ্য মুছে ফেলা হয়েছে",
+    "Money added to goal" to "লক্ষ্যে টাকা জমা হয়েছে",
+    "Money withdrawn from goal" to "লক্ষ্য থেকে টাকা তোলা হয়েছে",
+    "Insufficient saved amount" to "জমা টাকার চেয়ে বেশি তোলা যাবে না",
+    "Delete goal?" to "লক্ষ্য মুছবেন?",
+    "The goal and its contribution history will be deleted. Account balances are not affected." to
+        "লক্ষ্য ও জমার ইতিহাস মুছে যাবে। অ্যাকাউন্টের ব্যালেন্সে কোনো প্রভাব পড়বে না।",
+    "Debts & lending" to "ধার-দেনা",
+    "Money you lent or borrowed" to "আপনি ধার দিয়েছেন বা নিয়েছেন",
+    "Add debt" to "ধার যোগ করুন",
+    "New debt" to "নতুন ধার",
+    "Edit debt" to "ধার সম্পাদনা",
+    "Delete debt" to "ধার মুছুন",
+    "Delete debt?" to "ধার মুছবেন?",
+    "All payment records will also be deleted. Account balances are not affected." to
+        "সব পেমেন্টের হিসাবও মুছে যাবে। অ্যাকাউন্টের ব্যালেন্সে কোনো প্রভাব পড়বে না।",
+    "To receive" to "পাব",
+    "To repay" to "দেব",
+    "Lending and borrowing do not count as income or expense." to
+        "ধার দেওয়া-নেওয়া আয় বা ব্যয় হিসেবে গণনা হয় না।",
+    "Open debts" to "চলমান",
+    "Settled" to "পরিশোধিত",
+    "No open debts" to "কোনো চলমান ধার নেই",
+    "No settled debts yet" to "এখনো কোনো পরিশোধিত ধার নেই",
+    "Tap + to record money you lent or borrowed." to
+        "ধার দেওয়া বা নেওয়া টাকা লিখতে + চাপুন।",
+    "Debt added" to "ধার যোগ হয়েছে",
+    "Debt updated" to "ধার আপডেট হয়েছে",
+    "Debt deleted" to "ধার মুছে ফেলা হয়েছে",
+    "Payment recorded" to "পেমেন্ট সংরক্ষিত হয়েছে",
+    "Payment could not be recorded" to "পেমেন্ট সংরক্ষণ করা যায়নি",
+    "Lent" to "ধার দিয়েছি",
+    "Borrowed" to "ধার নিয়েছি",
+    "I lent (to receive)" to "আমি দিয়েছি (পাব)",
+    "I borrowed (to repay)" to "আমি নিয়েছি (দেব)",
+    "Person name" to "ব্যক্তির নাম",
+    "Person name is required" to "ব্যক্তির নাম লিখুন",
+    "Due %s" to "সময়সীমা %s",
+    "Due date (optional)" to "পরিশোধের তারিখ (ঐচ্ছিক)",
+    "%s of %s paid" to "%s / %s পরিশোধিত",
+    "Received money" to "টাকা পেয়েছি",
+    "Paid money" to "টাকা দিয়েছি",
+    "Record payment" to "পেমেন্ট যোগ করুন",
+    "Outstanding: %s" to "বাকি আছে: %s",
+    "Amount exceeds remaining" to "বাকি টাকার চেয়ে বেশি হতে পারে না",
+    "6-month trend" to "৬ মাসের ধারা",
+    "Last 6 months" to "শেষ ৬ মাস"
 )

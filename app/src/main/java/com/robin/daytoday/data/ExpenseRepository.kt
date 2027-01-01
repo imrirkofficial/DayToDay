@@ -22,7 +22,9 @@ class ExpenseRepository(
     private val recurringDao: RecurringDao,
     private val accountDao: AccountDao,
     private val transferDao: TransferDao,
-    private val budgetDao: BudgetDao
+    private val budgetDao: BudgetDao,
+    private val goalDao: GoalDao,
+    private val debtDao: DebtDao
 ) {
 
     // ---------------------------------------------------------------- expenses
@@ -358,6 +360,110 @@ class ExpenseRepository(
                 recurringDao.update(template.copy(lastAddedEpochDay = dueEpochDay))
             }
         }
+    }
+
+    // ---------------------------------------------------------- savings goals
+
+    fun observeGoals(): Flow<List<SavingsGoal>> = goalDao.observeGoals()
+
+    fun observeGoalContributions(): Flow<List<GoalContribution>> =
+        goalDao.observeContributions()
+
+    suspend fun goalById(id: Long): SavingsGoal? = goalDao.findById(id)
+
+    suspend fun saveGoal(goal: SavingsGoal): Long {
+        val trimmed = goal.name.trim()
+        require(trimmed.isNotEmpty()) { "Goal name is required" }
+        require(goal.targetMinor > 0L) { "Target must be greater than zero" }
+        return if (goal.id == 0L) {
+            goalDao.insertGoal(goal.copy(name = trimmed))
+        } else {
+            goalDao.updateGoal(goal.copy(name = trimmed))
+            goal.id
+        }
+    }
+
+    /** Deletes a goal together with its contribution history. */
+    suspend fun deleteGoal(goal: SavingsGoal) {
+        goalDao.deleteContributions(goal.id)
+        goalDao.deleteGoal(goal)
+    }
+
+    /**
+     * Adds money to (positive amount) or withdraws from (negative amount) a goal.
+     * Returns false when a withdrawal would take the saved amount below zero.
+     */
+    suspend fun addGoalContribution(
+        goalId: Long,
+        amountMinor: Long,
+        note: String = "",
+        date: LocalDate = LocalDate.now()
+    ): Boolean {
+        if (amountMinor == 0L) return false
+        if (amountMinor < 0L && goalDao.savedFor(goalId) + amountMinor < 0L) return false
+        goalDao.insertContribution(
+            GoalContribution(
+                goalId = goalId,
+                amountMinor = amountMinor,
+                note = note.trim(),
+                dateEpochDay = date.toEpochDay()
+            )
+        )
+        return true
+    }
+
+    // ----------------------------------------------------------- debts / loans
+
+    fun observeDebts(): Flow<List<Debt>> = debtDao.observeDebts()
+
+    fun observeDebtPayments(): Flow<List<DebtPayment>> = debtDao.observePayments()
+
+    suspend fun debtById(id: Long): Debt? = debtDao.findById(id)
+
+    suspend fun saveDebt(debt: Debt): Long {
+        val trimmed = debt.person.trim()
+        require(trimmed.isNotEmpty()) { "Name is required" }
+        require(debt.amountMinor > 0L) { "Amount must be greater than zero" }
+        require(debt.type == Debt.TYPE_LENT || debt.type == Debt.TYPE_BORROWED) {
+            "Unknown debt type"
+        }
+        return if (debt.id == 0L) {
+            debtDao.insertDebt(debt.copy(person = trimmed))
+        } else {
+            debtDao.updateDebt(debt.copy(person = trimmed))
+            debt.id
+        }
+    }
+
+    /** Deletes a debt and all of its payment records. */
+    suspend fun deleteDebt(debt: Debt) {
+        debtDao.deletePayments(debt.id)
+        debtDao.deleteDebt(debt)
+    }
+
+    /**
+     * Records a (partial or full) repayment. Returns false when the debt no
+     * longer exists or the payment is not positive / exceeds what is still owed.
+     */
+    suspend fun addDebtPayment(
+        debtId: Long,
+        amountMinor: Long,
+        note: String = "",
+        date: LocalDate = LocalDate.now()
+    ): Boolean {
+        if (amountMinor <= 0L) return false
+        val debt = debtDao.findById(debtId) ?: return false
+        val remaining = debt.amountMinor - debtDao.paidFor(debtId)
+        if (amountMinor > remaining) return false
+        debtDao.insertPayment(
+            DebtPayment(
+                debtId = debtId,
+                amountMinor = amountMinor,
+                note = note.trim(),
+                dateEpochDay = date.toEpochDay()
+            )
+        )
+        return true
     }
 
     companion object {

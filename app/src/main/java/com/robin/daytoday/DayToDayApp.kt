@@ -92,7 +92,9 @@ class AppContainer(private val context: Context) {
         database.recurringDao(),
         database.accountDao(),
         database.transferDao(),
-        database.budgetDao()
+        database.budgetDao(),
+        database.goalDao(),
+        database.debtDao()
     )
     val settings = AppSettings(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

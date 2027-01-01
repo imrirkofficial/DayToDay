@@ -13,7 +13,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
 import java.time.YearMonth
+
+data class MonthTotals(
+    val month: YearMonth,
+    val incomeMinor: Long,
+    val expenseMinor: Long
+)
 
 data class StatsUiState(
     val month: YearMonth = YearMonth.now(),
@@ -24,6 +31,7 @@ data class StatsUiState(
     val highestDay: Pair<Long, Long>? = null,
     val byCategory: List<CategoryTotal> = emptyList(),
     val dailyTotals: List<Pair<Int, Long>> = emptyList(),
+    val trend: List<MonthTotals> = emptyList(),
     val loading: Boolean = true
 ) {
     val netMinor: Long get() = incomeMinor - totalMinor
@@ -40,8 +48,9 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
             val to = current.atEndOfMonth().toEpochDay()
             combine(
                 repo.observeExpensesBetween(from, to),
-                repo.observeCategories()
-            ) { expenses, categories ->
+                repo.observeCategories(),
+                repo.observeAllExpenses()
+            ) { expenses, categories, allExpenses ->
                 val byId = categories.associateBy { it.id }
                 val spending = expenses.filter { !it.isIncome }
                 val daily = spending
@@ -49,6 +58,18 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                     .map { (day, list) -> day to list.sumOf { e -> e.amountMinor } }
                     .sortedByDescending { it.second }
                 val spentMinor = spending.sumOf { it.amountMinor }
+                val byMonth = allExpenses.groupBy {
+                    YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay))
+                }
+                val trend = (5 downTo 0).map { offset ->
+                    val m = current.minusMonths(offset.toLong())
+                    val list = byMonth[m].orEmpty()
+                    MonthTotals(
+                        month = m,
+                        incomeMinor = list.filter { it.isIncome }.sumOf { it.amountMinor },
+                        expenseMinor = list.filter { !it.isIncome }.sumOf { it.amountMinor }
+                    )
+                }
 
                 StatsUiState(
                     month = current,
@@ -69,6 +90,7 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                             java.time.LocalDate.ofEpochDay(epochDay).dayOfMonth to total
                         }
                         .sortedBy { it.first },
+                    trend = trend,
                     loading = false
                 )
             }

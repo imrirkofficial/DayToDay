@@ -102,6 +102,7 @@ fun StatsScreen(
             }
 
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(22.dp)
             ) {
@@ -131,6 +132,10 @@ fun StatsScreen(
                         )
                     }
                 }
+            }
+
+            if (state.trend.isNotEmpty()) {
+                TrendCard(trend = state.trend)
             }
 
             state.highestDay?.let { (epochDay, total) ->
@@ -272,6 +277,94 @@ private fun CategoryDonutCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendCard(trend: List<MonthTotals>) {
+    val s = LocalStrings.current
+    val max = trend.maxOfOrNull { maxOf(it.incomeMinor, it.expenseMinor) } ?: 0L
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                s.tr("6-month trend"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                trend.forEach { item ->
+                    val incomeFraction = if (max > 0L) item.incomeMinor.toFloat() / max else 0f
+                    val expenseFraction = if (max > 0L) item.expenseMinor.toFloat() / max else 0f
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            modifier = Modifier.height(96.dp),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(10.dp)
+                                    .height((4f + incomeFraction * 88f).dp)
+                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(10.dp)
+                                    .height((4f + expenseFraction * 88f).dp)
+                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                                    .background(MaterialTheme.colorScheme.error)
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            s.monthShort(item.month),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(s.tr("Income"), style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(s.tr("Expense"), style = MaterialTheme.typography.labelSmall)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    s.tr("Last 6 months"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

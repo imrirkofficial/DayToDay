@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Repeat
@@ -98,7 +100,9 @@ fun SettingsScreen(
     onOpenRecurring: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenBudgets: () -> Unit,
-    onOpenAccounts: () -> Unit
+    onOpenAccounts: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenDebts: () -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -379,6 +383,71 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
+                SectionTitle(s.tr("Planning"))
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenGoals)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Flag, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.tr("Savings goals"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                s.tr("Track progress toward your targets"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("Savings goals")
+                        )
+                    }
+                }
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenDebts)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.AccountBalance, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.tr("Debts & lending"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                s.tr("Money you lent or borrowed"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("Debts & lending")
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
                 SectionTitle(s.tr("Automation"))
                 Card(
                     colors = CardDefaults.cardColors(
@@ -647,7 +716,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v1.4.0",
+                    "Day to Day \u2022 v1.5.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
