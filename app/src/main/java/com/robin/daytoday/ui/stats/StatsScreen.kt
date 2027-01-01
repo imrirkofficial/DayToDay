@@ -1,6 +1,8 @@
 package com.robin.daytoday.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +35,15 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.ui.components.DonutChart
@@ -45,6 +51,7 @@ import com.robin.daytoday.ui.components.DonutSlice
 import com.robin.daytoday.ui.home.CategoryTotal
 import com.robin.daytoday.util.LocalStrings
 import java.time.LocalDate
+import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +144,14 @@ fun StatsScreen(
             if (state.trend.isNotEmpty()) {
                 TrendCard(trend = state.trend)
             }
+
+            InsightsCard(state = state, symbol = symbol)
+
+            SpendingHeatmapCard(
+                month = state.month,
+                dailyTotals = state.dailyTotals,
+                symbol = symbol
+            )
 
             state.highestDay?.let { (epochDay, total) ->
                 InfoCard(
@@ -362,6 +377,208 @@ private fun TrendCard(trend: List<MonthTotals>) {
                 Spacer(Modifier.weight(1f))
                 Text(
                     s.tr("Last 6 months"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsCard(state: StatsUiState, symbol: String) {
+    val s = LocalStrings.current
+    val insights = buildList {
+        if (state.totalMinor > 0L) {
+            if (state.previousExpenseMinor > 0L) {
+                val delta = state.totalMinor - state.previousExpenseMinor
+                val pct = kotlin.math.round(
+                    kotlin.math.abs(delta).toDouble() * 100.0 / state.previousExpenseMinor
+                ).toInt()
+                add("\uD83D\uDCCA " + s.insightChange(pct, delta >= 0L))
+            } else {
+                add("\uD83D\uDCCA " + s.insightNoPrevSpending())
+            }
+        } else {
+            add("\uD83D\uDCCA " + s.insightNoSpending())
+        }
+        if (state.incomeMinor > 0L) {
+            val rate = kotlin.math.round(
+                (state.incomeMinor - state.totalMinor).toDouble() * 100.0 / state.incomeMinor
+            ).toInt()
+            add(
+                "\uD83D\uDCB0 " + if (rate >= 0) s.insightSavingsRate(rate)
+                else s.insightOverspent(-rate)
+            )
+        } else if (state.totalMinor > 0L) {
+            add("\uD83D\uDCB0 " + s.insightNoIncome())
+        }
+        state.byCategory.firstOrNull()?.let { top ->
+            if (state.totalMinor > 0L) {
+                val pct = ((top.totalMinor.toDouble() / state.totalMinor) * 100).toInt()
+                add(
+                    "\uD83C\uDFC6 " + s.insightTopCategory(
+                        "${top.category.emoji} ${top.category.name}",
+                        pct
+                    )
+                )
+            }
+        }
+        if (state.periodDays > 0) {
+            add("\uD83C\uDF3F " + s.insightNoSpendDays(state.noSpendDays, state.periodDays))
+        }
+        if (state.totalMinor > 0L) {
+            add(
+                "\uD83D\uDCC8 " + s.insightProjected(
+                    s.money(state.projectedExpenseMinor, symbol)
+                )
+            )
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                s.tr("Smart insights"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            insights.forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpendingHeatmapCard(
+    month: YearMonth,
+    dailyTotals: List<Pair<Int, Long>>,
+    symbol: String
+) {
+    val s = LocalStrings.current
+    val totalsByDay = remember(dailyTotals) { dailyTotals.toMap() }
+    val maxTotal = remember(dailyTotals) { dailyTotals.maxOfOrNull { it.second } ?: 0L }
+    var selectedDay by remember(month) { mutableStateOf<Int?>(null) }
+    val leadingBlanks = month.atDay(1).dayOfWeek.value - 1
+    val cells: List<Int?> = List(leadingBlanks) { null } +
+        (1..month.lengthOfMonth()).toList()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(20.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                s.tr("Spending calendar"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                for (dow in 1..7) {
+                    Text(
+                        s.weekdayShort(dow),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            cells.chunked(7).forEach { week ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    week.forEach { day ->
+                        if (day == null) {
+                            Spacer(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                            )
+                        } else {
+                            val total = totalsByDay[day] ?: 0L
+                            val fraction = if (maxTotal > 0L) {
+                                (total.toFloat() / maxTotal).coerceIn(0f, 1f)
+                            } else 0f
+                            val background = if (total <= 0L) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.primary.copy(
+                                    alpha = 0.18f + 0.82f * fraction
+                                )
+                            }
+                            val foreground = if (fraction > 0.55f) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(background)
+                                    .then(
+                                        if (selectedDay == day) {
+                                            Modifier.border(
+                                                2.dp,
+                                                MaterialTheme.colorScheme.primary,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                        } else Modifier
+                                    )
+                                    .clickable {
+                                        selectedDay = if (selectedDay == day) null else day
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    s.num(day),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = foreground
+                                )
+                            }
+                        }
+                    }
+                    repeat(7 - week.size) {
+                        Spacer(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val selected = selectedDay
+            if (selected != null) {
+                val date = month.atDay(selected)
+                val total = totalsByDay[selected] ?: 0L
+                Text(
+                    text = if (total > 0L) {
+                        "${s.dateMedium(date)} \u2022 ${s.money(total, symbol)}"
+                    } else {
+                        "${s.dateMedium(date)} \u2022 ${s.tr("No spending")}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Text(
+                    s.tr("Tap a day to see its total"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

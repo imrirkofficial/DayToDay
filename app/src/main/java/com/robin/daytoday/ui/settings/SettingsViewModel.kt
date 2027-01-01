@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.robin.daytoday.AppSettings
+import com.robin.daytoday.ThemeMode
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.ExpenseRepository
 import com.robin.daytoday.util.AppLanguage
@@ -38,6 +39,8 @@ class SettingsViewModel(
     val autoBackupEnabled: StateFlow<Boolean> = settings.autoBackupEnabled
     val autoBackupIntervalHours: StateFlow<Long> = settings.autoBackupIntervalHours
     val biometricEnabled: StateFlow<Boolean> = settings.biometricEnabled
+    val themeMode: StateFlow<ThemeMode> = settings.themeMode
+    val lockTimeoutMs: StateFlow<Long> = settings.lockTimeoutMs
 
     private val _backupTick = MutableStateFlow(0)
     val backupTick: StateFlow<Int> = _backupTick.asStateFlow()
@@ -71,6 +74,10 @@ class SettingsViewModel(
     fun setAutoBackupIntervalHours(hours: Long) = settings.setAutoBackupIntervalHours(hours)
 
     fun setBiometricEnabled(enabled: Boolean) = settings.setBiometricEnabled(enabled)
+
+    fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
+
+    fun setLockTimeoutMs(timeoutMs: Long) = settings.setLockTimeoutMs(timeoutMs)
 
     fun autoBackupNow(context: Context) {
         val appContext = context.applicationContext

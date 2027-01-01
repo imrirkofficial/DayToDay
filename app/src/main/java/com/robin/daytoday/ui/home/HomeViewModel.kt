@@ -38,6 +38,7 @@ data class HomeUiState(
     val completedGoalCount: Int = 0,
     val receivableMinor: Long = 0L,
     val payableMinor: Long = 0L,
+    val accountsBalanceMinor: Long = 0L,
     val loading: Boolean = true
 ) {
     val netMinor: Long get() = incomeMinor - totalMinor
@@ -159,7 +160,28 @@ class HomeViewModel(
         )
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(monthData, planningData) { m, p ->
+    private val accountsBalance = combine(
+        repo.observeAccountList(),
+        repo.observeAllExpenses(),
+        repo.observeTransfers()
+    ) { accounts, allExpenses, transfers ->
+        val balances = accounts.associate { it.name to it.openingBalanceMinor }.toMutableMap()
+        allExpenses.forEach { e ->
+            val delta = if (e.isIncome) e.amountMinor else -e.amountMinor
+            balances[e.account] = (balances[e.account] ?: 0L) + delta
+        }
+        transfers.forEach { t ->
+            balances[t.fromAccount] = (balances[t.fromAccount] ?: 0L) - t.amountMinor
+            balances[t.toAccount] = (balances[t.toAccount] ?: 0L) + t.amountMinor
+        }
+        accounts.sumOf { balances[it.name] ?: it.openingBalanceMinor }
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        monthData,
+        planningData,
+        accountsBalance
+    ) { m, p, totalAccounts ->
         HomeUiState(
             month = m.month,
             totalMinor = m.totalMinor,
@@ -176,6 +198,7 @@ class HomeViewModel(
             completedGoalCount = p.completedGoalCount,
             receivableMinor = p.receivableMinor,
             payableMinor = p.payableMinor,
+            accountsBalanceMinor = totalAccounts,
             loading = false
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())

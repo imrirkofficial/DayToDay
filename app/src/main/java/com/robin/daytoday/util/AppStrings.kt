@@ -226,6 +226,48 @@ class AppStrings(val language: AppLanguage) {
         }
     }
 
+    fun weekdayShort(dayOfWeek: Int): String = weekdaysShort()[dayOfWeek - 1]
+
+    // ------------------------------------------------------- smart insights (v2.0)
+
+    fun insightChange(percent: Int, more: Boolean): String = when {
+        bengali && more -> "গত মাসের চেয়ে ${num(percent)}% বেশি খরচ"
+        bengali -> "গত মাসের চেয়ে ${num(percent)}% কম খরচ"
+        more -> "Spent $percent% more than last month"
+        else -> "Spent $percent% less than last month"
+    }
+
+    fun insightNoPrevSpending(): String =
+        if (bengali) "গত মাসে কোনো খরচ ছিল না" else "No spending recorded last month"
+
+    fun insightNoSpending(): String =
+        if (bengali) "এই মাসে এখনো কোনো খরচ হয়নি" else "No spending this month yet"
+
+    fun insightSavingsRate(percent: Int): String =
+        if (bengali) "আয়ের ${num(percent)}% সঞ্চয় হয়েছে"
+        else "Saved $percent% of income"
+
+    fun insightOverspent(percent: Int): String =
+        if (bengali) "আয়ের চেয়ে ${num(percent)}% বেশি খরচ"
+        else "Spent $percent% more than income"
+
+    fun insightNoIncome(): String =
+        if (bengali) "এই মাসে কোনো আয় যোগ হয়নি" else "No income recorded this month"
+
+    fun insightTopCategory(name: String, percent: Int): String =
+        if (bengali) "সবচেয়ে বেশি খরচ: $name (${num(percent)}%)"
+        else "Top category: $name ($percent%)"
+
+    fun insightNoSpendDays(days: Int, total: Int): String = when {
+        bengali -> "খরচ ছাড়া ${num(days)}টি দিন (${num(total)}টির মধ্যে)"
+        days == 1 -> "1 no-spend day of $total"
+        else -> "$days no-spend days of $total"
+    }
+
+    fun insightProjected(amount: String): String =
+        if (bengali) "মাসশেষে আনুমানিক খরচ: $amount"
+        else "Projected month-end spend: $amount"
+
     private companion object {
         const val DAY_MILLIS = 24L * 60L * 60L * 1000L
         const val TRASH_WINDOW_MILLIS = 7L * DAY_MILLIS
@@ -603,5 +645,35 @@ private val bengaliText: Map<String, String> = mapOf(
     "Outstanding: %s" to "বাকি আছে: %s",
     "Amount exceeds remaining" to "বাকি টাকার চেয়ে বেশি হতে পারে না",
     "6-month trend" to "৬ মাসের ধারা",
-    "Last 6 months" to "শেষ ৬ মাস"
+    "Last 6 months" to "শেষ ৬ মাস",
+
+    // v2.0: receipts, theme, lock timeout, stats calendar & insights, dashboard
+    "Appearance" to "থিম",
+    "System" to "সিস্টেম",
+    "Light" to "লাইট",
+    "Dark" to "ডার্ক",
+    "Lock after background" to "ব্যাকগ্রাউন্ডে থাকলে লক",
+    "Time in background before the app locks again" to
+        "অ্যাপ আবার লক হওয়ার আগে ব্যাকগ্রাউন্ডে কতক্ষণ থাকবে",
+    "30 sec" to "৩০ সেকেন্ড",
+    "1 min" to "১ মিনিট",
+    "5 min" to "৫ মিনিট",
+    "Immediately" to "সাথে সাথে",
+    "Receipt photo (optional)" to "রসিদের ছবি (ঐচ্ছিক)",
+    "Receipt photo" to "রসিদের ছবি",
+    "Tap the photo to preview" to "বড় করে দেখতে ছবিতে চাপুন",
+    "Photo file not found" to "ছবির ফাইল পাওয়া যায়নি",
+    "Replace photo" to "ছবি পরিবর্তন",
+    "Processing..." to "প্রক্রিয়াকরণ চলছে...",
+    "Remove photo" to "ছবি সরান",
+    "Add receipt photo" to "রসিদের ছবি যোগ করুন",
+    "Could not add photo" to "ছবি যোগ করা যায়নি",
+    "Close" to "বন্ধ",
+    "Savings" to "সঞ্চয়",
+    "Receivable" to "পাব",
+    "Payable" to "দেব",
+    "Smart insights" to "স্মার্ট বিশ্লেষণ",
+    "Spending calendar" to "খরচের ক্যালেন্ডার",
+    "Tap a day to see its total" to "দিনের মোট দেখতে সেই দিনে চাপুন",
+    "No spending" to "কোনো খরচ নেই"
 )

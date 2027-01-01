@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.MainActivity
+import com.robin.daytoday.ThemeMode
 import com.robin.daytoday.data.Category
 import com.robin.daytoday.util.AppLanguage
 import com.robin.daytoday.util.AutoBackupManager
@@ -93,7 +97,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -119,6 +123,8 @@ fun SettingsScreen(
     val autoBackupEnabled by viewModel.autoBackupEnabled.collectAsState()
     val autoBackupInterval by viewModel.autoBackupIntervalHours.collectAsState()
     val biometricEnabled by viewModel.biometricEnabled.collectAsState()
+    val themeMode by viewModel.themeMode.collectAsState()
+    val lockTimeoutMs by viewModel.lockTimeoutMs.collectAsState()
     val backupTick by viewModel.backupTick.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -302,6 +308,22 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
+                SectionTitle(s.tr("Appearance"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        ThemeMode.SYSTEM to "System",
+                        ThemeMode.LIGHT to "Light",
+                        ThemeMode.DARK to "Dark"
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = { Text(s.tr(label)) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
                 SectionTitle(s.tr("Security"))
                 Card(
                     colors = CardDefaults.cardColors(
@@ -342,6 +364,47 @@ fun SettingsScreen(
                                     checked = hasPin && biometricEnabled,
                                     enabled = hasPin,
                                     onCheckedChange = { viewModel.setBiometricEnabled(it) }
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Timer, contentDescription = null)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp)
+                            ) {
+                                Text(
+                                    s.tr("Lock after background"),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                                Text(
+                                    s.tr("Time in background before the app locks again"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                30_000L to "30 sec",
+                                60_000L to "1 min",
+                                300_000L to "5 min",
+                                0L to "Immediately"
+                            ).forEach { (timeout, label) ->
+                                FilterChip(
+                                    selected = lockTimeoutMs == timeout,
+                                    onClick = { viewModel.setLockTimeoutMs(timeout) },
+                                    label = { Text(s.tr(label)) }
                                 )
                             }
                         }
@@ -716,7 +779,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v1.5.0",
+                    "Day to Day \u2022 v2.0.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

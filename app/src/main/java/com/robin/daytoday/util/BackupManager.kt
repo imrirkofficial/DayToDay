@@ -22,6 +22,8 @@ object BackupManager {
 
     private const val DB_NAME = "daytoday.db"
     private val DB_FILES = listOf(DB_NAME, "$DB_NAME-wal", "$DB_NAME-shm")
+    private const val RECEIPTS_DIR = "receipts"
+    private const val RECEIPTS_PREFIX = "$RECEIPTS_DIR/"
 
     suspend fun backup(context: Context, target: Uri): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
@@ -65,11 +67,21 @@ object BackupManager {
                     zip.closeEntry()
                     count++
                 }
+            val receiptsDir = File(context.applicationContext.filesDir, RECEIPTS_DIR)
+            receiptsDir.listFiles()
+                ?.filter { it.isFile && !it.name.startsWith(".") }
+                ?.sortedBy { it.name }
+                ?.forEach { file ->
+                    zip.putNextEntry(ZipEntry("$RECEIPTS_PREFIX${file.name}"))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    count++
+                }
             zip.putNextEntry(ZipEntry("manifest.txt"))
             zip.write(
                 buildString {
                     appendLine("app=daytoday")
-                    appendLine("format=1")
+                    appendLine("format=2")
                     appendLine("created=${System.currentTimeMillis()}")
                 }.toByteArray()
             )
@@ -94,15 +106,27 @@ object BackupManager {
         // Remove every current database sidecar first, otherwise an old -wal
         // could survive a backup that only contains the main database file.
         DB_FILES.forEach { File(dir, it).delete() }
+        val receiptsDir = File(context.applicationContext.filesDir, RECEIPTS_DIR)
+        receiptsDir.deleteRecursively()
 
         var restored = 0
         ZipInputStream(BufferedInputStream(stream)).use { zip ->
             var entry: ZipEntry? = zip.nextEntry
             while (entry != null) {
-                val name = entry.name.substringAfterLast('/')
-                if (name in DB_FILES) {
-                    File(dir, name).outputStream().use { zip.copyTo(it) }
-                    restored++
+                val entryName = entry.name.replace('\\', '/')
+                val baseName = entryName.substringAfterLast('/')
+                if (!entry.isDirectory && baseName.isNotBlank()) {
+                    if (entryName in DB_FILES) {
+                        File(dir, baseName).outputStream().use { zip.copyTo(it) }
+                        restored++
+                    } else if (entryName.startsWith(RECEIPTS_PREFIX)) {
+                        val safeName = File(baseName).name
+                        if (safeName.isNotBlank() && !safeName.startsWith(".")) {
+                            if (!receiptsDir.exists()) receiptsDir.mkdirs()
+                            File(receiptsDir, safeName).outputStream().use { zip.copyTo(it) }
+                            restored++
+                        }
+                    }
                 }
                 zip.closeEntry()
                 entry = zip.nextEntry

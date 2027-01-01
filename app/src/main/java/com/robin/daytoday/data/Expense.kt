@@ -35,5 +35,8 @@ data class Expense(
     @ColumnInfo(defaultValue = "''")
     val importBatch: String = "",
     @ColumnInfo(defaultValue = "NULL")
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    /** File name under `files/receipts/`, empty when the entry has no receipt photo. */
+    @ColumnInfo(defaultValue = "''")
+    val receiptPath: String = ""
 )

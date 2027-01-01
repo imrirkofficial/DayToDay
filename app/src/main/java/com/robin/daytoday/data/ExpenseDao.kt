@@ -74,6 +74,10 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) FROM expenses WHERE deletedAt IS NULL")
     suspend fun countAll(): Int
 
+    /** Every receipt file name referenced by any row, including trashed ones. */
+    @Query("SELECT DISTINCT receiptPath FROM expenses WHERE receiptPath <> ''")
+    suspend fun getAllReceiptPaths(): List<String>
+
     @Update
     suspend fun update(expense: Expense)
 

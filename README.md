@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v1.5.0**.
+were taken from any third-party app. Current release: **v2.0.0**.
 
 ## Stack
 
@@ -13,7 +13,7 @@ were taken from any third-party app. Current release: **v1.5.0**.
 | Language | Kotlin 2.2 |
 | UI | Jetpack Compose + Material 3 |
 | Navigation | Navigation Compose |
-| Storage | Room 2.7 (SQLite), schema v6 |
+| Storage | Room 2.7 (SQLite), schema v7 |
 | Build | Gradle 8.14.3 + AGP 8.12 |
 | Min / Target SDK | 26 / 36 |
 
@@ -21,11 +21,13 @@ were taken from any third-party app. Current release: **v1.5.0**.
 
 ### Core
 - Add, edit and delete **expenses and income** with amount, category, purpose, details and date
+- **Receipt photos**: attach one photo per entry from the system picker; images are EXIF-rotated, resized (max edge 1600 px) and compressed to JPEG in the app's private `files/receipts/` folder; tap to preview, replace or remove; attached entries show a camera icon on Home; orphans are cleaned up on start and receipts travel inside backups
 - Month-by-month browsing with previous / next navigation
 - Month balance (income − expenses), income/expense totals and per-day grouping
 - Eight default categories plus custom categories with emoji and colour
 - Currency symbol selector (৳ $ € ₹ £)
-- Light and dark theme
+- **Theme selector** — System (default), Light or Dark — saved and applied instantly
+- **Home 2.0 quick dashboard** — four tiles for Accounts total balance, Savings, Receivable and Payable that route to Accounts, Goals and Debts
 - Quick-add shortcuts and home-screen widget for one-tap income / expense entry
 
 ### Language (বাংলা / English)
@@ -77,6 +79,8 @@ were taken from any third-party app. Current release: **v1.5.0**.
 - Set a 4–6 digit PIN from **Settings → Security → App lock**; the PIN is stored
   only as a salted SHA-256 hash in private preferences
 - The app locks on a fresh process start and after 30 seconds in the background
+  by default; **Lock after background** in **Settings → Security** offers
+  30 sec / 1 min / 5 min / Immediately and is applied to the lifecycle timer
 - Fingerprint unlock is offered automatically when the device has a sensor and
   an enrolled fingerprint; PIN is always the fallback
 - Change PIN or remove the lock from the same dialog (current PIN required)
@@ -87,6 +91,10 @@ were taken from any third-party app. Current release: **v1.5.0**.
 - Daily trend bar chart
 - Per-category share list with percentages
 - **6-month income vs expense trend** bar chart with month labels
+- **Monthly spending calendar heatmap** — each day shaded by spend; tap any day
+  to see its total (or "No spending")
+- **Smart insights** — change vs previous month, savings rate of income, top
+  category, no-spend days and projected month-end spend
 
 ### Savings goals and debts
 - **Savings goals** with target amount, optional deadline, emoji and colour;
@@ -146,8 +154,10 @@ were taken from any third-party app. Current release: **v1.5.0**.
 
 ### Backup and restore
 - Whole-database backup to a ZIP through the system file picker
-  (local folder, SD card, USB or **Google Drive**)
-- Restore from a previously saved backup; the app restarts afterwards
+  (local folder, SD card, USB or **Google Drive**); ZIP contains the DB files,
+  `receipts/*.jpg` and `manifest.txt` (`format=2`)
+- Restore from a previously saved backup (database + receipt photos); the app
+  restarts afterwards
 - CSV export/share with `Date,Type,Category,Amount,Purpose,Description,Account`
 
 ### Auto backup
@@ -196,7 +206,7 @@ app/src/main/java/com/robin/daytoday/
 │   ├── trash/              Trash screen (restore / delete forever / empty)
 │   ├── settings/           Budget, security, accounts, auto backup, data, categories
 │   └── theme/              Material 3 colour schemes
-├── util/                   Money, AppStrings (বাংলা/English), CSV, backup,
+├── util/                   Money, AppStrings (বাংলা/English), CSV, backup, ReceiptStore,
 │                           AutoBackupManager, AppLock/PinStore, ReminderScheduler, ReportExporter
 └── res/
     ├── layout/widget_daytoday.xml       Widget layout
@@ -238,8 +248,9 @@ empty limit removes the row.
 private `daytoday.lock` preferences; the PIN is never stored in plain text.
 `LockManager` exposes a `StateFlow<Boolean>` that `AppRoot` observes to show
 `LockScreen` instead of the navigation tree. A fresh process locks in
-`MainActivity.onCreate`, and a 30-second background timer plus an `onStart`
-check re-locks. Fingerprint unlock uses the platform `FingerprintManager`
+`MainActivity.onCreate`, and a background timer using the saved
+`lock_timeout_ms` (default 30 s; `0` means immediately) plus an `onStart` check
+re-locks. Fingerprint unlock uses the platform `FingerprintManager`
 (no AndroidX biometric dependency); the PIN field is always available as the
 fallback.
 
@@ -285,9 +296,21 @@ duplicate-import check deliberately counts all rows, including trashed ones, so
 a deleted import cannot be re-imported. `purgeExpiredTrash()` removes entries
 older than 7 days on app start and when Trash opens.
 
-**Backup** — the database and its WAL/SHM files are checkpointed into a ZIP.
-Restore closes the database, deletes existing database sidecars (`-wal`,
-`-shm`) before extracting the backup, then restarts the process. Because the
+**Receipts** — `ReceiptStore` reads the picked image URI, applies the EXIF
+orientation, downsamples anything larger than 1600 px on its longest edge and
+writes a JPEG (quality 82) with a random file name. `expenses.receiptPath`
+stores only that file name (empty when none), so backups and restores are
+portable. Replacing or clearing a photo and purging trashed entries remove the
+old file; on app start `cleanupOrphans` deletes any file in `files/receipts/`
+not referenced by a row. `BackupManager` writes receipt files under `receipts/`
+in the ZIP and clears the receipts directory before extracting a restore.
+
+**Theme** — `AppSettings.themeMode` stores `system`, `light` or `dark`; it is
+read as a `StateFlow` in `MainActivity` and mapped to `DayToDayTheme(darkTheme)`.
+
+**Backup** — the database and its WAL/SHM files are checkpointed into a ZIP,
+together with any receipt photos under `receipts/`. Restore closes the database, deletes existing database sidecars (`-wal`,
+`-shm`) and old receipts before extracting the backup, then restarts the process. Because the
 Storage Access Framework is used, no storage permission is needed and the
 Google Drive provider is available straight from the picker. Fully automatic
 Drive sync would need a Google Cloud project, OAuth client and Drive API scope —
@@ -344,14 +367,15 @@ All data stays locally on the phone (no network permission, no account):
 
 | Store | Location | Contents |
 |---|---|---|
-| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets`, `savings_goals`, `goal_contributions`, `debts`, `debt_payments` |
-| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `notification_permission_asked` |
+| Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt` and `receiptPath`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets`, `savings_goals`, `goal_contributions`, `debts`, `debt_payments` |
+| Receipt photos | `files/receipts/receipt-*.jpg` | compressed JPEG copies referenced by `expenses.receiptPath` |
+| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `theme_mode` (`system` default / `light` / `dark`), `lock_timeout_ms` (default `30000`), `notification_permission_asked` |
 | App lock | `shared_prefs/daytoday.lock.xml` | `pin_salt` + `pin_hash` (SHA-256 of salt + PIN); no plain PIN stored |
-| Auto backups | `files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip` | ZIP copies of the database, newest 7 kept |
+| Auto backups | `files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip` | ZIP copies of the database and receipts, newest 7 kept |
 | CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Type,Category,Amount,Purpose,Description,Account` for every active transaction (trashed entries excluded) |
 | Report export | `cache/exports/daytoday-report-YYYYMMDD-HHmmss.pdf` / `.xlsx` | Monthly or yearly report, shared through the system sheet |
 | Import CSV | any file chosen through the system picker | same columns, UTF-8 (BOM optional); parsed by `DayToDayCsvImport` |
-| Backup zip | user-picked location via Storage Access Framework | `daytoday.db`, `-wal`, `-shm` + `manifest.txt` (`app=daytoday`, `format=1`) |
+| Backup zip | user-picked location via Storage Access Framework | `daytoday.db`, `-wal`, `-shm`, `receipts/*.jpg` + `manifest.txt` (`app=daytoday`, `format=2`) |
 
 - Amounts are stored in minor units (poisha) as integers; `isIncome` marks credits.
 - Dates are epoch days (`LocalDate.toEpochDay()`).
@@ -364,7 +388,8 @@ All data stays locally on the phone (no network permission, no account):
   (reschedule alarms), `USE_BIOMETRIC` / `USE_FINGERPRINT` (fingerprint unlock).
   There is still **no `INTERNET` permission** and no analytics or network code.
 - On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`
-  (force-stop the app first so the WAL is checkpointed into a consistent file).
+  (force-stopping the app does not always checkpoint the WAL; pull `daytoday.db`,
+  `daytoday.db-wal` and `daytoday.db-shm` together or use the in-app backup).
 - `Settings -> Backup / Restore` writes and reads the zip above; restore asks for an app restart.
 
 ## Database migrations
@@ -377,6 +402,7 @@ All data stays locally on the phone (no network permission, no account):
 | 4 | `expenses.deletedAt` for Trash / soft delete (`MIGRATION_3_4` in `AppDatabase.kt`) |
 | 5 | `recurring.isIncome`, `account`, `reminderEnabled`; new `accounts` (unique name index, seeded with Primary Account + existing ledger account names), `transfers`, `category_budgets` tables (`MIGRATION_4_5` in `AppDatabase.kt`) |
 | 6 | `savings_goals`, `goal_contributions`, `debts`, `debt_payments` tables for savings goals and lending/borrowing (`MIGRATION_5_6` in `AppDatabase.kt`) |
+| 7 | `expenses.receiptPath` for optional receipt photo file names (`MIGRATION_6_7` in `AppDatabase.kt`) |
 
 ## Publishing checklist
 

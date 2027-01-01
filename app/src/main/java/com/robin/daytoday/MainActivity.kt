@@ -14,6 +14,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import com.robin.daytoday.ui.AppRoot
 import com.robin.daytoday.ui.theme.DayToDayTheme
@@ -75,8 +78,15 @@ class MainActivity : ComponentActivity() {
         LockManager.lockOnProcessStart(this)
         handleIntent(intent)
         enableEdgeToEdge()
+        val settings = (application as DayToDayApp).container.settings
         setContent {
-            DayToDayTheme {
+            val mode by settings.themeMode.collectAsState()
+            val darkTheme = when (mode) {
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            }
+            DayToDayTheme(darkTheme = darkTheme) {
                 AppRoot()
             }
         }
@@ -115,27 +125,37 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) {
-            lastBackgroundAt = SystemClock.elapsedRealtime()
-            if (!LockManager.locked.value) {
-                // Re-lock after 30 seconds in the background, even if the activity
-                // is destroyed before the user returns.
-                lockHandler.removeCallbacks(lockRunnable)
-                lockHandler.postDelayed(lockRunnable, LOCK_AFTER_BACKGROUND_MS)
-                (application as DayToDayApp).container.autoBackupIfDue()
+            val timeout = lockTimeoutMs()
+            if (timeout <= 0L) {
+                LockManager.lockIfEnabled(this)
+                lastBackgroundAt = 0L
+            } else {
+                lastBackgroundAt = SystemClock.elapsedRealtime()
+                if (!LockManager.locked.value) {
+                    // Re-lock after the chosen time in the background, even if the
+                    // activity is destroyed before the user returns.
+                    lockHandler.removeCallbacks(lockRunnable)
+                    lockHandler.postDelayed(lockRunnable, timeout)
+                }
             }
+            (application as DayToDayApp).container.autoBackupIfDue()
         }
     }
 
     override fun onStart() {
         super.onStart()
         lockHandler.removeCallbacks(lockRunnable)
-        // Re-lock after the app has been in the background for 30 seconds or more.
+        val timeout = lockTimeoutMs()
+        // Re-lock if the app stayed in the background for at least the timeout.
         if (!isChangingConfigurations && lastBackgroundAt > 0L &&
-            SystemClock.elapsedRealtime() - lastBackgroundAt >= LOCK_AFTER_BACKGROUND_MS
+            (timeout <= 0L || SystemClock.elapsedRealtime() - lastBackgroundAt >= timeout)
         ) {
             LockManager.lockIfEnabled(this)
         }
     }
+
+    private fun lockTimeoutMs(): Long =
+        (application as DayToDayApp).container.settings.lockTimeoutMs.value
 
     override fun onDestroy() {
         lockHandler.removeCallbacks(lockRunnable)
@@ -144,6 +164,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_QUICK_ADD = "quick_add"
-        private const val LOCK_AFTER_BACKGROUND_MS = 30_000L
     }
 }

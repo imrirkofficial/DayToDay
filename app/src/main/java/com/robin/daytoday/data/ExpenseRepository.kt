@@ -60,6 +60,9 @@ class ExpenseRepository(
 
     suspend fun allExpensesOnce(): List<Expense> = expenseDao.getAllOnce()
 
+    /** File names of receipt photos referenced by active and trashed entries. */
+    suspend fun receiptPathsOnce(): Set<String> = expenseDao.getAllReceiptPaths().toSet()
+
     suspend fun save(expense: Expense): Long =
         if (expense.id == 0L) expenseDao.insert(expense) else {
             expenseDao.update(expense)

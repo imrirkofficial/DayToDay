@@ -192,6 +192,7 @@ fun AppRoot() {
                         onExpenseClick = { id -> navController.navigate("$ROUTE_ENTRY?id=$id") },
                         onSearchClick = { navController.navigate(ROUTE_SEARCH) },
                         onBudgetClick = { navController.navigate(ROUTE_BUDGETS) },
+                        onAccountsClick = { navController.navigate(ROUTE_ACCOUNTS) },
                         onGoalsClick = { navController.navigate(ROUTE_GOALS) },
                         onDebtsClick = { navController.navigate(ROUTE_DEBTS) }
                     )
@@ -332,6 +333,7 @@ fun AppRoot() {
                     val entryViewModel: EntryViewModel = viewModel(
                         factory = EntryViewModel.factory(
                             container.repository,
+                            context.applicationContext,
                             id,
                             initialIncome = type == "income"
                         )

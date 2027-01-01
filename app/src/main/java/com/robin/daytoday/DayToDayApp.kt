@@ -6,6 +6,7 @@ import com.robin.daytoday.data.AppDatabase
 import com.robin.daytoday.data.ExpenseRepository
 import com.robin.daytoday.util.AppLanguage
 import com.robin.daytoday.util.AutoBackupManager
+import com.robin.daytoday.util.ReceiptStore
 import com.robin.daytoday.util.ReminderScheduler
 import com.robin.daytoday.widget.DayToDayWidget
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+enum class ThemeMode(val code: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromCode(code: String?): ThemeMode =
+            entries.firstOrNull { it.code == code } ?: SYSTEM
+    }
+}
 
 /** Simple preferences holder. Kept dependency free on purpose. */
 class AppSettings(context: Context) {
@@ -43,6 +55,27 @@ class AppSettings(context: Context) {
 
     private val _biometricEnabled = MutableStateFlow(prefs.getBoolean(KEY_BIOMETRIC, true))
     val biometricEnabled: StateFlow<Boolean> = _biometricEnabled.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(
+        ThemeMode.fromCode(prefs.getString(KEY_THEME_MODE, null))
+    )
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _lockTimeoutMs = MutableStateFlow(
+        prefs.getLong(KEY_LOCK_TIMEOUT, DEFAULT_LOCK_TIMEOUT_MS).coerceAtLeast(0L)
+    )
+    val lockTimeoutMs: StateFlow<Long> = _lockTimeoutMs.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.code).apply()
+        _themeMode.value = mode
+    }
+
+    fun setLockTimeoutMs(timeoutMs: Long) {
+        val value = timeoutMs.coerceAtLeast(0L)
+        prefs.edit().putLong(KEY_LOCK_TIMEOUT, value).apply()
+        _lockTimeoutMs.value = value
+    }
 
     fun setCurrencySymbol(symbol: String) {
         prefs.edit().putString(KEY_CURRENCY, symbol).apply()
@@ -81,6 +114,9 @@ class AppSettings(context: Context) {
         const val KEY_AUTO_BACKUP = "auto_backup_enabled"
         const val KEY_AUTO_INTERVAL = "auto_backup_interval_hours"
         const val KEY_BIOMETRIC = "biometric_enabled"
+        const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_LOCK_TIMEOUT = "lock_timeout_ms"
+        const val DEFAULT_LOCK_TIMEOUT_MS = 30_000L
     }
 }
 
@@ -105,6 +141,9 @@ class AppContainer(private val context: Context) {
             repository.seedDefaultsIfEmpty()
             repository.seedAccountsIfEmpty()
             repository.purgeExpiredTrash()
+            runCatching {
+                ReceiptStore.cleanupOrphans(context, repository.receiptPathsOnce())
+            }
             repository.materializeRecurring()
             repository.seedAccountsIfEmpty()
             ReminderScheduler.scheduleAll(context)

@@ -1,5 +1,7 @@
 package com.robin.daytoday.ui.entry
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -8,6 +10,7 @@ import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.Expense
 import com.robin.daytoday.data.ExpenseRepository
 import com.robin.daytoday.util.Money
+import com.robin.daytoday.util.ReceiptStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +31,9 @@ data class EntryUiState(
     val date: LocalDate = LocalDate.now(),
     val categories: List<Category> = emptyList(),
     val accounts: List<String> = listOf("Primary Account"),
+    val receiptPath: String = "",
+    val receiptBusy: Boolean = false,
+    val receiptError: Boolean = false,
     val error: EntryError? = null,
     val saved: Boolean = false,
     val deleted: Boolean = false,
@@ -37,6 +43,7 @@ data class EntryUiState(
 
 class EntryViewModel(
     private val repo: ExpenseRepository,
+    private val appContext: Context,
     private val expenseId: Long,
     initialIncome: Boolean = false
 ) : ViewModel() {
@@ -68,6 +75,7 @@ class EntryViewModel(
                     isIncome = existing?.isIncome ?: initialIncome,
                     categoryId = existing?.categoryId ?: categories.firstOrNull()?.id ?: -1L,
                     date = existing?.let { e -> LocalDate.ofEpochDay(e.dateEpochDay) } ?: LocalDate.now(),
+                    receiptPath = existing?.receiptPath ?: "",
                     loading = false
                 )
             }
@@ -106,6 +114,26 @@ class EntryViewModel(
         _state.update { it.copy(date = date) }
     }
 
+    fun attachReceipt(uri: Uri) {
+        viewModelScope.launch {
+            _state.update { it.copy(receiptBusy = true, receiptError = false) }
+            ReceiptStore.import(appContext, uri).fold(
+                onSuccess = { name ->
+                    _state.update {
+                        it.copy(receiptPath = name, receiptBusy = false, receiptError = false)
+                    }
+                },
+                onFailure = {
+                    _state.update { it.copy(receiptBusy = false, receiptError = true) }
+                }
+            )
+        }
+    }
+
+    fun removeReceipt() {
+        _state.update { it.copy(receiptPath = "", receiptError = false) }
+    }
+
     fun save() {
         val current = _state.value
         val minor = Money.parseToMinor(current.amountText)
@@ -123,7 +151,8 @@ class EntryViewModel(
                         description = current.description.trim(),
                         account = account,
                         isIncome = current.isIncome,
-                        dateEpochDay = current.date.toEpochDay()
+                        dateEpochDay = current.date.toEpochDay(),
+                        receiptPath = current.receiptPath
                     )
                 } else {
                     Expense(
@@ -133,10 +162,15 @@ class EntryViewModel(
                         description = current.description.trim(),
                         account = account,
                         isIncome = current.isIncome,
-                        dateEpochDay = current.date.toEpochDay()
+                        dateEpochDay = current.date.toEpochDay(),
+                        receiptPath = current.receiptPath
                     )
                 }
                 repo.save(entry)
+                val oldReceipt = original?.receiptPath.orEmpty()
+                if (oldReceipt.isNotBlank() && oldReceipt != current.receiptPath) {
+                    ReceiptStore.delete(appContext, oldReceipt)
+                }
                 _state.update { it.copy(saved = true) }
             }
         }
@@ -152,9 +186,15 @@ class EntryViewModel(
     }
 
     companion object {
-        fun factory(repo: ExpenseRepository, expenseId: Long, initialIncome: Boolean = false) =
-            viewModelFactory {
-                initializer { EntryViewModel(repo, expenseId, initialIncome) }
+        fun factory(
+            repo: ExpenseRepository,
+            context: Context,
+            expenseId: Long,
+            initialIncome: Boolean = false
+        ) = viewModelFactory {
+            initializer {
+                EntryViewModel(repo, context.applicationContext, expenseId, initialIncome)
             }
+        }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
@@ -62,6 +63,7 @@ fun HomeScreen(
     onExpenseClick: (Long) -> Unit,
     onSearchClick: () -> Unit,
     onBudgetClick: () -> Unit,
+    onAccountsClick: () -> Unit,
     onGoalsClick: () -> Unit,
     onDebtsClick: () -> Unit
 ) {
@@ -162,13 +164,15 @@ fun HomeScreen(
             }
 
             item {
-                PlanningOverviewCard(
+                QuickDashboardCard(
+                    accountsBalanceMinor = state.accountsBalanceMinor,
                     savedMinor = state.savedMinor,
                     goalCount = state.goalCount,
                     completedGoalCount = state.completedGoalCount,
                     receivableMinor = state.receivableMinor,
                     payableMinor = state.payableMinor,
                     symbol = symbol,
+                    onAccountsClick = onAccountsClick,
                     onGoalsClick = onGoalsClick,
                     onDebtsClick = onDebtsClick
                 )
@@ -202,82 +206,104 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PlanningOverviewCard(
+private fun QuickDashboardCard(
+    accountsBalanceMinor: Long,
     savedMinor: Long,
     goalCount: Int,
     completedGoalCount: Int,
     receivableMinor: Long,
     payableMinor: Long,
     symbol: String,
+    onAccountsClick: () -> Unit,
     onGoalsClick: () -> Unit,
     onDebtsClick: () -> Unit
 ) {
     val s = LocalStrings.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Card(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onGoalsClick),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    "\uD83C\uDFAF " + s.tr("Savings goals"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            DashboardTile(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onAccountsClick),
+                title = "\uD83C\uDFE6 " + s.tr("Accounts"),
+                value = s.money(accountsBalanceMinor, symbol),
+                subtitle = s.tr("Total balance")
+            )
+            DashboardTile(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onGoalsClick),
+                title = "\uD83C\uDFAF " + s.tr("Savings"),
+                value = s.money(savedMinor, symbol),
+                subtitle = s.format(
+                    "%s of %s goals",
+                    s.num(completedGoalCount),
+                    s.num(goalCount)
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    s.money(savedMinor, symbol),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    s.format(
-                        "%s of %s goals",
-                        s.num(completedGoalCount),
-                        s.num(goalCount)
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            )
         }
-        Card(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onDebtsClick),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    "\uD83E\uDD1D " + s.tr("Debts & lending"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    s.tr("To receive") + ": " + s.money(receivableMinor, symbol),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    s.tr("To repay") + ": " + s.money(payableMinor, symbol),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
+            DashboardTile(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onDebtsClick),
+                title = "\uD83E\uDD1D " + s.tr("Receivable"),
+                value = s.money(receivableMinor, symbol),
+                subtitle = s.tr("To receive"),
+                valueColor = MaterialTheme.colorScheme.primary
+            )
+            DashboardTile(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onDebtsClick),
+                title = "\uD83D\uDCB8 " + s.tr("Payable"),
+                value = s.money(payableMinor, symbol),
+                subtitle = s.tr("To repay"),
+                valueColor = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+@Composable
+private fun DashboardTile(
+    modifier: Modifier,
+    title: String,
+    value: String,
+    subtitle: String,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -514,6 +540,15 @@ private fun ExpenseRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            if (expense.receiptPath.isNotBlank()) {
+                Icon(
+                    Icons.Default.PhotoCamera,
+                    contentDescription = s.tr("Receipt photo"),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(5.dp))
             }
             Text(
                 text = if (expense.isIncome) {

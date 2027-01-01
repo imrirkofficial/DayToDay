@@ -32,6 +32,10 @@ data class StatsUiState(
     val byCategory: List<CategoryTotal> = emptyList(),
     val dailyTotals: List<Pair<Int, Long>> = emptyList(),
     val trend: List<MonthTotals> = emptyList(),
+    val previousExpenseMinor: Long = 0L,
+    val noSpendDays: Int = 0,
+    val periodDays: Int = 0,
+    val projectedExpenseMinor: Long = 0L,
     val loading: Boolean = true
 ) {
     val netMinor: Long get() = incomeMinor - totalMinor
@@ -70,6 +74,21 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                         expenseMinor = list.filter { !it.isIncome }.sumOf { it.amountMinor }
                     )
                 }
+                val previous = current.minusMonths(1)
+                val previousExpense = byMonth[previous].orEmpty()
+                    .filter { !it.isIncome }
+                    .sumOf { it.amountMinor }
+                val today = LocalDate.now()
+                val isCurrentMonth = current == YearMonth.from(today)
+                val periodDays = if (isCurrentMonth) today.dayOfMonth.coerceAtMost(current.lengthOfMonth())
+                else current.lengthOfMonth()
+                val spendingDays = spending
+                    .map { LocalDate.ofEpochDay(it.dateEpochDay).dayOfMonth }
+                    .toSet()
+                val noSpendDays = (1..periodDays).count { it !in spendingDays }
+                val projected = if (periodDays > 0) {
+                    (spentMinor.toDouble() * current.lengthOfMonth() / periodDays).toLong()
+                } else 0L
 
                 StatsUiState(
                     month = current,
@@ -91,6 +110,10 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                         }
                         .sortedBy { it.first },
                     trend = trend,
+                    previousExpenseMinor = previousExpense,
+                    noSpendDays = noSpendDays,
+                    periodDays = periodDays,
+                    projectedExpenseMinor = projected,
                     loading = false
                 )
             }

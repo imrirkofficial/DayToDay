@@ -1,5 +1,9 @@
 package com.robin.daytoday.ui.entry
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,11 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -45,6 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.robin.daytoday.appContainer
 import com.robin.daytoday.ui.UiMessenger
 import com.robin.daytoday.util.LocalStrings
+import com.robin.daytoday.util.ReceiptStore
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -70,6 +81,12 @@ fun EntryScreen(
     val context = LocalContext.current
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showReceiptPreview by remember { mutableStateOf(false) }
+    val receiptLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) viewModel.attachReceipt(uri)
+    }
 
     LaunchedEffect(state.saved) {
         if (state.saved) onBack()
@@ -247,6 +264,89 @@ fun EntryScreen(
                 }
             }
 
+            Text(
+                s.tr("Receipt photo (optional)"),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (state.receiptPath.isNotBlank()) {
+                val bitmap = remember(state.receiptPath) {
+                    ReceiptStore.decode(context, state.receiptPath)
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = s.tr("Receipt photo"),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showReceiptPreview = true }
+                    )
+                    Text(
+                        s.tr("Tap the photo to preview"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(
+                        s.tr("Photo file not found"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { receiptLauncher.launch("image/*") },
+                        enabled = !state.receiptBusy
+                    ) {
+                        Icon(Icons.Default.AddAPhoto, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            s.tr(if (state.receiptBusy) "Processing..." else "Replace photo")
+                        )
+                    }
+                    TextButton(
+                        onClick = { viewModel.removeReceipt() },
+                        enabled = !state.receiptBusy
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            s.tr("Remove photo"),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { receiptLauncher.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.receiptBusy
+                ) {
+                    Icon(Icons.Default.AddAPhoto, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        s.tr(if (state.receiptBusy) "Processing..." else "Add receipt photo")
+                    )
+                }
+            }
+            if (state.receiptError) {
+                Text(
+                    s.tr("Could not add photo"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             state.error?.let { error ->
                 Text(
                     text = when (error) {
@@ -305,6 +405,35 @@ fun EntryScreen(
         ) {
             DatePicker(state = pickerState)
         }
+    }
+
+    if (showReceiptPreview && state.receiptPath.isNotBlank()) {
+        val preview = remember(state.receiptPath) {
+            ReceiptStore.decode(context, state.receiptPath)
+        }
+        AlertDialog(
+            onDismissRequest = { showReceiptPreview = false },
+            title = { Text(s.tr("Receipt photo")) },
+            text = {
+                if (preview != null) {
+                    Image(
+                        bitmap = preview.asImageBitmap(),
+                        contentDescription = s.tr("Receipt photo"),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(420.dp)
+                    )
+                } else {
+                    Text(s.tr("Photo file not found"))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReceiptPreview = false }) {
+                    Text(s.tr("Close"))
+                }
+            }
+        )
     }
 
     if (showDeleteConfirm) {
