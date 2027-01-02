@@ -37,6 +37,7 @@ import com.robin.daytoday.ui.accounts.AccountsScreen
 import com.robin.daytoday.ui.accounts.AccountsViewModel
 import com.robin.daytoday.ui.budgets.BudgetsScreen
 import com.robin.daytoday.ui.budgets.BudgetsViewModel
+import com.robin.daytoday.ui.categories.CategoriesScreen
 import com.robin.daytoday.ui.debts.DebtsScreen
 import com.robin.daytoday.ui.debts.DebtsViewModel
 import com.robin.daytoday.ui.emi.EmiScreen
@@ -76,6 +77,7 @@ private const val ROUTE_REPORT = "report"
 private const val ROUTE_GOALS = "goals"
 private const val ROUTE_DEBTS = "debts"
 private const val ROUTE_EMI = "emi"
+private const val ROUTE_CATEGORIES = "categories"
 
 private data class TabItem(
     val route: String,
@@ -223,7 +225,18 @@ fun AppRoot() {
                         onOpenAccounts = { navController.navigate(ROUTE_ACCOUNTS) },
                         onOpenGoals = { navController.navigate(ROUTE_GOALS) },
                         onOpenDebts = { navController.navigate(ROUTE_DEBTS) },
-                        onOpenEmi = { navController.navigate(ROUTE_EMI) }
+                        onOpenEmi = { navController.navigate(ROUTE_EMI) },
+                        onOpenCategories = { navController.navigate(ROUTE_CATEGORIES) }
+                    )
+                }
+
+                composable(ROUTE_CATEGORIES) {
+                    val settingsViewModel: SettingsViewModel = viewModel(
+                        factory = SettingsViewModel.factory(container.repository, container.settings)
+                    )
+                    CategoriesScreen(
+                        viewModel = settingsViewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
 

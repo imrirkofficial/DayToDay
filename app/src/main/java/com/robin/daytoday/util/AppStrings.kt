@@ -91,6 +91,12 @@ class AppStrings(val language: AppLanguage) {
         else -> "$count entries"
     }
 
+    fun categoryCount(count: Int): String = when {
+        bengali -> "${num(count)}টি ক্যাটাগরি"
+        count == 1 -> "1 category"
+        else -> "$count categories"
+    }
+
     // ------------------------------------------------------------------- dates
 
     private val monthsFullEn = listOf(
@@ -410,6 +416,12 @@ private val bengaliText: Map<String, String> = mapOf(
     "Categories" to "ক্যাটাগরি",
     "default" to "ডিফল্ট",
     "Add category" to "নতুন ক্যাটাগরি",
+    "Search categories" to "ক্যাটাগরি খুঁজুন",
+    "No categories found" to "কোনো ক্যাটাগরি পাওয়া যায়নি",
+    "Try a different name." to "অন্য নাম দিয়ে খুঁজে দেখুন।",
+    "Clear search" to "সার্চ মুছুন",
+    "Add, edit, merge or delete" to "যোগ, সম্পাদনা, একীভূত বা মুছে ফেলা",
+    "Open categories" to "ক্যাটাগরি খুলুন",
     "New category" to "নতুন ক্যাটাগরি",
     "Edit category" to "ক্যাটাগরি সম্পাদনা",
     "Name" to "নাম",

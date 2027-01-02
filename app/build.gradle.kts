@@ -13,8 +13,8 @@ android {
         applicationId = "com.robin.daytoday"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "2.1.0"
+        versionCode = 9
+        versionName = "2.1.1"
     }
 
     buildTypes {

@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,20 +24,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
@@ -77,7 +74,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -85,10 +81,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.robin.daytoday.MainActivity
 import com.robin.daytoday.ThemeMode
-import com.robin.daytoday.data.Category
 import com.robin.daytoday.util.AppLanguage
 import com.robin.daytoday.util.AutoBackupManager
 import com.robin.daytoday.util.LocalStrings
@@ -112,7 +106,8 @@ fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenDebts: () -> Unit,
-    onOpenEmi: () -> Unit
+    onOpenEmi: () -> Unit,
+    onOpenCategories: () -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -148,10 +143,6 @@ fun SettingsScreen(
         }
     }
 
-    var showAddCategory by remember { mutableStateOf(false) }
-    var editingCategory by remember { mutableStateOf<Category?>(null) }
-    var deletingCategory by remember { mutableStateOf<Category?>(null) }
-    var mergingCategory by remember { mutableStateOf<Category?>(null) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var hasPin by remember { mutableStateOf(PinStore.hasPin(context)) }
@@ -806,77 +797,43 @@ fun SettingsScreen(
                 }
 
                 Spacer(Modifier.height(2.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        SectionTitle(s.tr("Categories"))
-                    }
-                    TextButton(onClick = { showAddCategory = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(s.tr("Add category"))
-                    }
-                }
+                SectionTitle(s.tr("Categories"))
                 Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenCategories),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    Column {
-                        categories.forEach { category ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { editingCategory = category }
-                                    .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(category.colorArgb).copy(alpha = 0.18f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(category.emoji, fontSize = 16.sp)
-                                }
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(start = 12.dp)
-                                ) {
-                                    Text(
-                                        text = category.name,
-                                        style = MaterialTheme.typography.bodyLarge
-                                    )
-                                    if (category.isDefault) {
-                                        Text(
-                                            s.tr("default"),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = s.tr("Edit"),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Category, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.tr("Categories"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                "${s.categoryCount(categories.size)} \u2022 " +
+                                    s.tr("Add, edit, merge or delete"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("Open categories")
+                        )
                     }
                 }
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v2.1.0",
+                    "Day to Day \u2022 v2.1.1",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -894,76 +851,6 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-
-    if (showAddCategory) {
-        CategoryEditorDialog(
-            category = null,
-            categories = categories,
-            onDismiss = { showAddCategory = false },
-            onSave = { name, emoji, color ->
-                viewModel.addCategory(name, emoji, color)
-                showAddCategory = false
-            }
-        )
-    }
-
-    editingCategory?.let { category ->
-        CategoryEditorDialog(
-            category = category,
-            categories = categories,
-            onDismiss = { editingCategory = null },
-            onSave = { name, emoji, color ->
-                viewModel.updateCategory(
-                    category.copy(name = name, emoji = emoji, colorArgb = color)
-                )
-                editingCategory = null
-            },
-            onDelete = if (category.isDefault) null else ({
-                editingCategory = null
-                deletingCategory = category
-            }),
-            onMerge = if (category.isDefault) null else ({
-                editingCategory = null
-                mergingCategory = category
-            })
-        )
-    }
-
-    deletingCategory?.let { category ->
-        val target = categories.firstOrNull {
-            it.id != category.id && it.name.equals("Other", ignoreCase = true)
-        } ?: categories.firstOrNull { it.id != category.id }
-        AlertDialog(
-            onDismissRequest = { deletingCategory = null },
-            title = { Text(s.deleteCategoryQuestion(category.name)) },
-            text = {
-                Text(target?.let { s.deleteCategoryWarning(category.name, it.name) } ?: "")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    deletingCategory = null
-                    viewModel.deleteCategory(category)
-                }) {
-                    Text(s.tr("Delete"), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingCategory = null }) { Text(s.tr("Cancel")) }
-            }
-        )
-    }
-
-    mergingCategory?.let { source ->
-        MergeCategoryDialog(
-            source = source,
-            categories = categories,
-            onDismiss = { mergingCategory = null },
-            onConfirm = { target ->
-                mergingCategory = null
-                viewModel.mergeCategory(source, target)
-            }
-        )
     }
 
     if (showBudgetDialog) {

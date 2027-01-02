@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v2.1.0**.
+were taken from any third-party app. Current release: **v2.1.1**.
 
 ## Stack
 
@@ -151,9 +151,12 @@ were taken from any third-party app. Current release: **v2.1.0**.
   sent anywhere; entries land in the default account for today's date
 
 ### Category management
+- **Settings → Categories** opens a dedicated category screen with a search
+  box, category count and compact single-line rows, so a long category list no
+  longer stretches the Settings page
 - Tap any category in **Settings → Categories** to edit its name, emoji or colour
   (the eight defaults can be restyled but not deleted)
-- Add custom categories with the **New category** button in the section header
+- Add custom categories with the **+** button on the Categories screen
 - Delete a custom category: its entries (including trashed ones) and recurring
   templates move to **Other** (or the first remaining category)
 - Merge a custom category into another one: all its entries and recurring
@@ -226,6 +229,7 @@ app/src/main/java/com/robin/daytoday/
 │   ├── entry/              Add / edit expense or income (account chips)
 │   ├── accounts/           Account balances, add/edit/delete, transfers
 │   ├── budgets/            Monthly + per-category budgets and progress
+│   ├── categories/         Searchable category manager (add/edit/merge/delete)
 │   ├── goals/              Savings goals, add/withdraw contributions
 │   ├── debts/              Lending/borrowing ledger and repayments
 │   ├── emi/                EMI calculator and repayment schedule
@@ -235,7 +239,7 @@ app/src/main/java/com/robin/daytoday/
 │   ├── search/             Search and advanced filters
 │   ├── recurring/          Recurring income/expense templates + reminders
 │   ├── trash/              Trash screen (restore / delete forever / empty)
-│   ├── settings/           Budget, security, accounts, auto backup, data, categories
+│   ├── settings/           Budget, security, accounts, auto backup, data, categories shortcut
 │   └── theme/              Material 3 colour schemes
 ├── util/                   Money, AppStrings (বাংলা/English), CSV, backup, ReceiptStore,
 │                           AutoBackupManager, AppLock/PinStore, ReminderScheduler,
