@@ -13,11 +13,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class GoalRow(
     val goal: SavingsGoal,
     val savedMinor: Long,
-    val contributionCount: Int
+    val contributionCount: Int,
+    /** Required monthly saving to reach the deadline, null without a future deadline or when done. */
+    val monthlyNeededMinor: Long? = null
 ) {
     val progress: Float
         get() = if (goal.targetMinor > 0L) {
@@ -44,12 +47,16 @@ class GoalsViewModel(private val repo: ExpenseRepository) : ViewModel() {
         repo.observeGoalContributions()
     ) { goals, contributions ->
         val byGoal = contributions.groupBy { it.goalId }
+        val today = LocalDate.now()
         val rows = goals.map { goal ->
             val list = byGoal[goal.id].orEmpty()
+            val saved = list.sumOf { it.amountMinor }
+            val remaining = (goal.targetMinor - saved).coerceAtLeast(0L)
             GoalRow(
                 goal = goal,
-                savedMinor = list.sumOf { it.amountMinor },
-                contributionCount = list.size
+                savedMinor = saved,
+                contributionCount = list.size,
+                monthlyNeededMinor = monthlyNeeded(goal, remaining, today)
             )
         }.sortedWith(
             compareBy<GoalRow> { it.completed }.thenByDescending { it.goal.createdAt }
@@ -105,6 +112,14 @@ class GoalsViewModel(private val repo: ExpenseRepository) : ViewModel() {
 
     fun consumeMessage() {
         _message.value = null
+    }
+
+    private fun monthlyNeeded(goal: SavingsGoal, remainingMinor: Long, today: LocalDate): Long? {
+        val deadline = goal.deadlineEpochDay?.let { LocalDate.ofEpochDay(it) } ?: return null
+        if (remainingMinor <= 0L || deadline.isBefore(today)) return null
+        val months = ((deadline.year - today.year) * 12 + (deadline.monthValue - today.monthValue))
+            .coerceAtLeast(1)
+        return (remainingMinor + months - 1) / months
     }
 
     companion object {

@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v2.0.0**.
+were taken from any third-party app. Current release: **v2.1.0**.
 
 ## Stack
 
@@ -90,7 +90,9 @@ were taken from any third-party app. Current release: **v2.0.0**.
 - Donut chart of spending by category on the statistics screen
 - Daily trend bar chart
 - Per-category share list with percentages
-- **6-month income vs expense trend** bar chart with month labels
+- **6-month or yearly income vs expense trend** bar chart: toggle between
+  **6 months** and **This year** (January–December of the selected month's year)
+  right on the trend card
 - **Monthly spending calendar heatmap** — each day shaded by spend; tap any day
   to see its total (or "No spending")
 - **Smart insights** — change vs previous month, savings rate of income, top
@@ -99,6 +101,8 @@ were taken from any third-party app. Current release: **v2.0.0**.
 ### Savings goals and debts
 - **Savings goals** with target amount, optional deadline, emoji and colour;
   progress bar, saved amount, remaining amount and completed state
+- Goals with a future deadline show the **monthly saving needed** to finish on
+  time (for example `Save ৳240.00 per month`)
 - Add money to a goal or withdraw from it (withdrawals cannot exceed what was
   saved); saving and withdrawing do not count as income or expense
 - **Debts & lending** ledger for money lent (receivable) or borrowed (payable)
@@ -108,6 +112,16 @@ were taken from any third-party app. Current release: **v2.0.0**.
   receive and money to repay
 - Delete goals or debts with confirmation; account balances are unaffected
 - Planning cards on Home and rows in **Settings → Planning** open both screens
+
+### EMI calculator
+- Enter loan amount, annual interest rate and tenure in months to get the
+  monthly EMI, total interest and total payable amount
+- Reducing-balance (monthly compounding) calculation; a 0% or blank interest
+  rate is treated as an interest-free equal split
+- Full month-by-month repayment schedule showing principal, interest and
+  remaining balance for each installment
+- Open from **Settings → Planning → EMI calculator** or the **EMI** action in
+  the top bar of the Debts screen; nothing is saved to the ledger
 
 ### Recurring transactions
 - Templates for **both expenses and income** (rent, bills, subscriptions,
@@ -119,6 +133,22 @@ were taken from any third-party app. Current release: **v2.0.0**.
   permission); alarms are rescheduled on boot and after edits
 - Enable / disable per template; disabling or deleting also cancels its alarm
   and dismisses any reminder notification
+
+### SMS auto entry (optional, off by default)
+- Turn on **Settings → Automation → SMS auto entry** to let completed bank and
+  mobile-banking (bKash, Nagad, Rocket and similar) transaction alerts become
+  ledger entries automatically
+- Turning it on requests the `RECEIVE_SMS` runtime permission; declining leaves
+  the feature off and no SMS is read
+- Parses BDT amounts (`Tk`, `Taka`, `BDT`, `৳`, `/=`, English or Bengali
+  digits) and detects debit vs credit; OTPs, payment requests, promotional
+  messages and failed / declined / reversed transactions are ignored
+- Bills and recharge alerts are filed under **Bills** (falling back to **Other**)
+  and the entry keeps the SMS text (up to 300 characters) as its description
+  with `SMS` as the purpose
+- Duplicate delivery of the same SMS is skipped using a hash stored in
+  `importBatch`; all parsing and storage happen on the phone and nothing is
+  sent anywhere; entries land in the default account for today's date
 
 ### Category management
 - Tap any category in **Settings → Categories** to edit its name, emoji or colour
@@ -198,6 +228,7 @@ app/src/main/java/com/robin/daytoday/
 │   ├── budgets/            Monthly + per-category budgets and progress
 │   ├── goals/              Savings goals, add/withdraw contributions
 │   ├── debts/              Lending/borrowing ledger and repayments
+│   ├── emi/                EMI calculator and repayment schedule
 │   ├── report/             Monthly/yearly reports, PDF/Excel export
 │   ├── lock/               PIN / fingerprint lock screen
 │   ├── stats/              Statistics and charts, Report shortcut
@@ -207,10 +238,12 @@ app/src/main/java/com/robin/daytoday/
 │   ├── settings/           Budget, security, accounts, auto backup, data, categories
 │   └── theme/              Material 3 colour schemes
 ├── util/                   Money, AppStrings (বাংলা/English), CSV, backup, ReceiptStore,
-│                           AutoBackupManager, AppLock/PinStore, ReminderScheduler, ReportExporter
+│                           AutoBackupManager, AppLock/PinStore, ReminderScheduler,
+│                           ReportExporter, EmiCalculator, SmsTransactionParser, SmsReceiver
 └── res/
     ├── layout/widget_daytoday.xml       Widget layout
     └── xml/                             Widget info, launcher shortcuts, FileProvider paths
+app/src/test/java/...        JUnit tests for EmiCalculator and SmsTransactionParser
 tools/
 └── convert_day_to_day_xls.py   Play Store export (.xls) → DayToDay import CSV
 ```
@@ -308,6 +341,26 @@ in the ZIP and clears the receipts directory before extracting a restore.
 **Theme** — `AppSettings.themeMode` stores `system`, `light` or `dark`; it is
 read as a `StateFlow` in `MainActivity` and mapped to `DayToDayTheme(darkTheme)`.
 
+**EMI calculator** — `util/EmiCalculator.kt` is a pure Kotlin utility (no
+Android or database dependencies). It uses the standard reducing-balance formula
+`P × r × (1 + r)^n / ((1 + r)^n − 1)` with monthly rate `r`, keeps every amount
+in minor units, rounds each installment to the nearest poisha and lets the final
+installment absorb the rounding difference so the closing balance is exactly
+zero. Inputs outside principal > 0, tenure 1–600 months and rate 0–100% are
+rejected. Unit tests live in `app/src/test/java/.../EmiCalculatorTest.kt`.
+
+**SMS auto entry** — `util/SmsTransactionParser.kt` is also pure Kotlin: it
+normalizes Bengali digits, extracts the first plausible BDT amount, skips
+OTPs / requests / failed or reversed messages, and determines income vs expense
+from `credited`/`debited` or the earliest credit/debit keyword. `SmsReceiver`
+is an exported `SMS_RECEIVED` receiver that does nothing unless
+`sms_auto_entry_enabled` is true and the `RECEIVE_SMS` permission is granted;
+it concatenates multipart messages and calls
+`ExpenseRepository.addSmsTransaction()` through `goAsync()` on the app's
+application scope. A SHA-256 based `sms:<hash>` batch id stored in
+`expenses.importBatch` prevents duplicate entries. Unit tests live in
+`app/src/test/java/.../SmsTransactionParserTest.kt`.
+
 **Backup** — the database and its WAL/SHM files are checkpointed into a ZIP,
 together with any receipt photos under `receipts/`. Restore closes the database, deletes existing database sidecars (`-wal`,
 `-shm`) and old receipts before extracting the backup, then restarts the process. Because the
@@ -347,6 +400,12 @@ never commit them to GitHub.
 .\gradlew.bat assembleDebug
 ```
 
+Run the unit tests (EMI formula and SMS parser):
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
 APK output: `app/build/outputs/apk/debug/app-debug.apk`
 
 Install on a connected device:
@@ -369,7 +428,7 @@ All data stays locally on the phone (no network permission, no account):
 |---|---|---|
 | Room DB | `/data/data/com.robin.daytoday/databases/daytoday.db` | `expenses` (incl. soft-deleted via `deletedAt` and `receiptPath`), `categories`, `recurring`, `accounts`, `transfers`, `category_budgets`, `savings_goals`, `goal_contributions`, `debts`, `debt_payments` |
 | Receipt photos | `files/receipts/receipt-*.jpg` | compressed JPEG copies referenced by `expenses.receiptPath` |
-| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `theme_mode` (`system` default / `light` / `dark`), `lock_timeout_ms` (default `30000`), `notification_permission_asked` |
+| Settings | `shared_prefs/daytoday.settings.xml` | `currency_symbol` (default `৳`), `monthly_budget` (minor units), `language` (`bn` default / `en`), `auto_backup_enabled` (default `true`), `auto_backup_interval_hours` (24 / 168), `biometric_enabled` (default `true`), `theme_mode` (`system` default / `light` / `dark`), `lock_timeout_ms` (default `30000`), `sms_auto_entry_enabled` (default `false`), `notification_permission_asked` |
 | App lock | `shared_prefs/daytoday.lock.xml` | `pin_salt` + `pin_hash` (SHA-256 of salt + PIN); no plain PIN stored |
 | Auto backups | `files/auto_backups/daytoday-auto-YYYYMMDD-HHmmss.zip` | ZIP copies of the database and receipts, newest 7 kept |
 | CSV export | `cache/exports/daytoday-YYYYMMDD-HHmmss.csv` | `Date,Type,Category,Amount,Purpose,Description,Account` for every active transaction (trashed entries excluded) |
@@ -384,9 +443,11 @@ All data stays locally on the phone (no network permission, no account):
 - Account balances are derived (opening balance + ledger + transfers), not
   stored as a running total; `accounts.openingBalanceMinor` is in minor units.
 - Recurring rows add `isIncome`, `account` and `reminderEnabled`.
-- Permissions: `POST_NOTIFICATIONS` (recurring reminders), `RECEIVE_BOOT_COMPLETED`
-  (reschedule alarms), `USE_BIOMETRIC` / `USE_FINGERPRINT` (fingerprint unlock).
-  There is still **no `INTERNET` permission** and no analytics or network code.
+- Permissions: `POST_NOTIFICATIONS` (recurring reminders), `RECEIVE_SMS`
+  (optional SMS auto entry, requested only when the user turns the switch on),
+  `RECEIVE_BOOT_COMPLETED` (reschedule alarms), `USE_BIOMETRIC` /
+  `USE_FINGERPRINT` (fingerprint unlock). There is still **no `INTERNET`
+  permission** and no analytics or network code.
 - On a debug build, data can be pulled with `adb exec-out run-as com.robin.daytoday cat databases/daytoday.db`
   (force-stopping the app does not always checkpoint the WAL; pull `daytoday.db`,
   `daytoday.db-wal` and `daytoday.db-shm` together or use the in-app backup).

@@ -66,6 +66,14 @@ class AppSettings(context: Context) {
     )
     val lockTimeoutMs: StateFlow<Long> = _lockTimeoutMs.asStateFlow()
 
+    private val _smsAutoEntryEnabled = MutableStateFlow(prefs.getBoolean(KEY_SMS_AUTO_ENTRY, false))
+    val smsAutoEntryEnabled: StateFlow<Boolean> = _smsAutoEntryEnabled.asStateFlow()
+
+    fun setSmsAutoEntryEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SMS_AUTO_ENTRY, enabled).apply()
+        _smsAutoEntryEnabled.value = enabled
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.code).apply()
         _themeMode.value = mode
@@ -116,6 +124,7 @@ class AppSettings(context: Context) {
         const val KEY_BIOMETRIC = "biometric_enabled"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_LOCK_TIMEOUT = "lock_timeout_ms"
+        const val KEY_SMS_AUTO_ENTRY = "sms_auto_entry_enabled"
         const val DEFAULT_LOCK_TIMEOUT_MS = 30_000L
     }
 }

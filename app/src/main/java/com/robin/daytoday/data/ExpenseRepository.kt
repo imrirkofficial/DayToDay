@@ -2,6 +2,7 @@ package com.robin.daytoday.data
 
 import com.robin.daytoday.util.DayToDayCsvImport
 import com.robin.daytoday.util.ImportCategoryStyle
+import com.robin.daytoday.util.SmsTransactionParser
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.util.Locale
@@ -159,6 +160,46 @@ class ExpenseRepository(
             categoriesAdded = categoriesAdded,
             batch = batch
         )
+    }
+
+    /**
+     * Parses a bank / mobile-banking transaction SMS and inserts a ledger entry.
+     * Returns false when the SMS is not a completed transaction or was already
+     * imported (deduplicated through [Expense.importBatch]).
+     */
+    suspend fun addSmsTransaction(
+        sender: String,
+        body: String,
+        today: LocalDate = LocalDate.now()
+    ): Boolean {
+        val parsed = SmsTransactionParser.parse(body, sender) ?: return false
+        val batch = SmsTransactionParser.batchId(sender, body)
+        if (expenseDao.countByImportBatch(batch) > 0) return false
+        val categories = categoryDao.getAllOnce()
+        if (categories.isEmpty()) return false
+        val category = parsed.categoryHint?.let { hint ->
+            categories.firstOrNull { it.name.equals(hint, ignoreCase = true) }
+        } ?: categories.firstOrNull { it.name.equals("Other", ignoreCase = true) }
+            ?: categories.first()
+
+        val accounts = accountDao.getAllOnce()
+        val account = accounts.firstOrNull { it.name == Account.DEFAULT_NAME }?.name
+            ?: accounts.firstOrNull()?.name
+            ?: Account.DEFAULT_NAME.also { ensureAccount(it, Account.TYPE_CASH) }
+
+        expenseDao.insert(
+            Expense(
+                amountMinor = parsed.amountMinor,
+                categoryId = category.id,
+                note = "SMS",
+                dateEpochDay = today.toEpochDay(),
+                isIncome = parsed.isIncome,
+                description = parsed.description,
+                account = account,
+                importBatch = batch
+            )
+        )
+        return true
     }
 
     // -------------------------------------------------------------- categories

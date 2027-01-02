@@ -7,6 +7,7 @@ import com.robin.daytoday.data.Category
 import com.robin.daytoday.data.Expense
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 object CsvExport {
@@ -24,7 +25,7 @@ object CsvExport {
     ): Intent {
         val byId = categories.associateBy { it.id }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "daytoday-${LocalDate.now().format(fileStamp)}.csv")
+        val file = File(dir, "daytoday-${LocalDateTime.now().format(fileStamp)}.csv")
 
         file.bufferedWriter(Charsets.UTF_8).use { out ->
             out.write("\uFEFF") // BOM so Excel opens UTF-8 correctly

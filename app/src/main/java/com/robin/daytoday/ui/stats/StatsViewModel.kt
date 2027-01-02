@@ -32,6 +32,7 @@ data class StatsUiState(
     val byCategory: List<CategoryTotal> = emptyList(),
     val dailyTotals: List<Pair<Int, Long>> = emptyList(),
     val trend: List<MonthTotals> = emptyList(),
+    val yearTrend: List<MonthTotals> = emptyList(),
     val previousExpenseMinor: Long = 0L,
     val noSpendDays: Int = 0,
     val periodDays: Int = 0,
@@ -67,6 +68,15 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                 }
                 val trend = (5 downTo 0).map { offset ->
                     val m = current.minusMonths(offset.toLong())
+                    val list = byMonth[m].orEmpty()
+                    MonthTotals(
+                        month = m,
+                        incomeMinor = list.filter { it.isIncome }.sumOf { it.amountMinor },
+                        expenseMinor = list.filter { !it.isIncome }.sumOf { it.amountMinor }
+                    )
+                }
+                val yearTrend = (1..12).map { monthNumber ->
+                    val m = YearMonth.of(current.year, monthNumber)
                     val list = byMonth[m].orEmpty()
                     MonthTotals(
                         month = m,
@@ -110,6 +120,7 @@ class StatsViewModel(private val repo: ExpenseRepository) : ViewModel() {
                         }
                         .sortedBy { it.first },
                     trend = trend,
+                    yearTrend = yearTrend,
                     previousExpenseMinor = previousExpense,
                     noSpendDays = noSpendDays,
                     periodDays = periodDays,

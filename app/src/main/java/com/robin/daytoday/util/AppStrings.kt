@@ -675,5 +675,33 @@ private val bengaliText: Map<String, String> = mapOf(
     "Smart insights" to "স্মার্ট বিশ্লেষণ",
     "Spending calendar" to "খরচের ক্যালেন্ডার",
     "Tap a day to see its total" to "দিনের মোট দেখতে সেই দিনে চাপুন",
-    "No spending" to "কোনো খরচ নেই"
+    "No spending" to "কোনো খরচ নেই",
+
+    // v2.1: yearly trend, EMI calculator, SMS auto entry, monthly goal saving
+    "Yearly trend" to "বছরের ধারা",
+    "6 months" to "৬ মাস",
+    "Save %s per month" to "মাসে %s জমা রাখুন",
+    "EMI" to "কিস্তি",
+    "EMI calculator" to "ইএমআই ক্যালকুলেটর",
+    "Monthly installment and repayment schedule" to "মাসিক কিস্তি ও পরিশোধের সূচি",
+    "Monthly EMI" to "মাসিক কিস্তি",
+    "Loan amount (%s)" to "ঋণের পরিমাণ (%s)",
+    "Annual interest rate (%)" to "বার্ষিক সুদের হার (%)",
+    "Tenure (months)" to "মেয়াদ (মাস)",
+    "Use 0% or leave empty for an interest-free loan." to
+        "সুদমুক্ত ঋণের জন্য ০% দিন বা খালি রাখুন।",
+    "Enter loan amount and tenure" to "ঋণের পরিমাণ ও মেয়াদ লিখুন",
+    "Enter a valid loan amount, rate and tenure" to
+        "সঠিক ঋণের পরিমাণ, সুদের হার ও মেয়াদ লিখুন",
+    "Total interest" to "মোট সুদ",
+    "Total payable" to "মোট পরিশোধ",
+    "Amortization schedule" to "কিস্তির সূচি",
+    "Installment %s" to "কিস্তি %s",
+    "Principal" to "আসল",
+    "Interest" to "সুদ",
+    "Remaining" to "বাকি",
+    "SMS auto entry" to "SMS থেকে অটো-এন্ট্রি",
+    "Bank & mobile banking alerts become entries; everything stays on this phone" to
+        "ব্যাংক ও মোবাইল ব্যাংকিংয়ের অ্যালার্ট স্বয়ংক্রিয়ভাবে এন্ট্রি হবে; সব তথ্য এই ফোনেই থাকে",
+    "SMS permission is required for auto entry" to "অটো-এন্ট্রির জন্য SMS অনুমতি দিতে হবে"
 )

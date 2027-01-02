@@ -341,6 +341,14 @@ private fun GoalCard(
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    row.monthlyNeededMinor?.let { monthly ->
+                        Text(
+                            s.format("Save %s per month", s.money(monthly, symbol)),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Icon(
                     Icons.Default.Edit,

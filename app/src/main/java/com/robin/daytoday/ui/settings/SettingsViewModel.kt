@@ -41,6 +41,7 @@ class SettingsViewModel(
     val biometricEnabled: StateFlow<Boolean> = settings.biometricEnabled
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
     val lockTimeoutMs: StateFlow<Long> = settings.lockTimeoutMs
+    val smsAutoEntryEnabled: StateFlow<Boolean> = settings.smsAutoEntryEnabled
 
     private val _backupTick = MutableStateFlow(0)
     val backupTick: StateFlow<Int> = _backupTick.asStateFlow()
@@ -78,6 +79,8 @@ class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
 
     fun setLockTimeoutMs(timeoutMs: Long) = settings.setLockTimeoutMs(timeoutMs)
+
+    fun setSmsAutoEntryEnabled(enabled: Boolean) = settings.setSmsAutoEntryEnabled(enabled)
 
     fun autoBackupNow(context: Context) {
         val appContext = context.applicationContext

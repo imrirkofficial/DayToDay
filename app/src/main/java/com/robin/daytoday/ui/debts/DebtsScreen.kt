@@ -76,7 +76,8 @@ import java.time.ZoneOffset
 fun DebtsScreen(
     symbol: String,
     viewModel: DebtsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenEmi: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val message by viewModel.message.collectAsState()
@@ -116,6 +117,11 @@ fun DebtsScreen(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = s.tr("Back")
                         )
+                    }
+                },
+                actions = {
+                    TextButton(onClick = onOpenEmi) {
+                        Text(s.tr("EMI"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

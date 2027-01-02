@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -142,7 +143,11 @@ fun StatsScreen(
             }
 
             if (state.trend.isNotEmpty()) {
-                TrendCard(trend = state.trend)
+                TrendCard(
+                    trend = state.trend,
+                    yearTrend = state.yearTrend,
+                    year = state.month.year
+                )
             }
 
             InsightsCard(state = state, symbol = symbol)
@@ -298,9 +303,16 @@ private fun CategoryDonutCard(
 }
 
 @Composable
-private fun TrendCard(trend: List<MonthTotals>) {
+private fun TrendCard(
+    trend: List<MonthTotals>,
+    yearTrend: List<MonthTotals>,
+    year: Int
+) {
     val s = LocalStrings.current
-    val max = trend.maxOfOrNull { maxOf(it.incomeMinor, it.expenseMinor) } ?: 0L
+    var yearly by remember { mutableStateOf(false) }
+    val data = if (yearly) yearTrend else trend
+    val max = data.maxOfOrNull { maxOf(it.incomeMinor, it.expenseMinor) } ?: 0L
+    val compact = data.size > 6
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -308,17 +320,30 @@ private fun TrendCard(trend: List<MonthTotals>) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                s.tr("6-month trend"),
+                s.tr(if (yearly) "Yearly trend" else "6-month trend"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold
             )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !yearly,
+                    onClick = { yearly = false },
+                    label = { Text(s.tr("6 months")) }
+                )
+                FilterChip(
+                    selected = yearly,
+                    onClick = { yearly = true },
+                    label = { Text(s.tr("This year")) }
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                trend.forEach { item ->
+                data.forEach { item ->
                     val incomeFraction = if (max > 0L) item.incomeMinor.toFloat() / max else 0f
                     val expenseFraction = if (max > 0L) item.expenseMinor.toFloat() / max else 0f
                     Column(
@@ -328,18 +353,18 @@ private fun TrendCard(trend: List<MonthTotals>) {
                         Row(
                             modifier = Modifier.height(96.dp),
                             verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(10.dp)
+                                    .width(if (compact) 4.dp else 10.dp)
                                     .height((4f + incomeFraction * 88f).dp)
                                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                     .background(MaterialTheme.colorScheme.primary)
                             )
                             Box(
                                 modifier = Modifier
-                                    .width(10.dp)
+                                    .width(if (compact) 4.dp else 10.dp)
                                     .height((4f + expenseFraction * 88f).dp)
                                     .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                                     .background(MaterialTheme.colorScheme.error)
@@ -347,10 +372,16 @@ private fun TrendCard(trend: List<MonthTotals>) {
                         }
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            s.monthShort(item.month),
+                            text = if (compact) {
+                                s.num(item.month.monthValue)
+                            } else {
+                                s.monthShort(item.month)
+                            },
                             style = MaterialTheme.typography.labelSmall,
+                            fontSize = if (compact) 9.sp else 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -376,7 +407,7 @@ private fun TrendCard(trend: List<MonthTotals>) {
                 Text(s.tr("Expense"), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    s.tr("Last 6 months"),
+                    if (yearly) s.num(year) else s.tr("Last 6 months"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

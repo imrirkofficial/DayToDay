@@ -39,6 +39,7 @@ import com.robin.daytoday.ui.budgets.BudgetsScreen
 import com.robin.daytoday.ui.budgets.BudgetsViewModel
 import com.robin.daytoday.ui.debts.DebtsScreen
 import com.robin.daytoday.ui.debts.DebtsViewModel
+import com.robin.daytoday.ui.emi.EmiScreen
 import com.robin.daytoday.ui.entry.EntryScreen
 import com.robin.daytoday.ui.entry.EntryViewModel
 import com.robin.daytoday.ui.goals.GoalsScreen
@@ -74,6 +75,7 @@ private const val ROUTE_BUDGETS = "budgets"
 private const val ROUTE_REPORT = "report"
 private const val ROUTE_GOALS = "goals"
 private const val ROUTE_DEBTS = "debts"
+private const val ROUTE_EMI = "emi"
 
 private data class TabItem(
     val route: String,
@@ -220,7 +222,8 @@ fun AppRoot() {
                         onOpenBudgets = { navController.navigate(ROUTE_BUDGETS) },
                         onOpenAccounts = { navController.navigate(ROUTE_ACCOUNTS) },
                         onOpenGoals = { navController.navigate(ROUTE_GOALS) },
-                        onOpenDebts = { navController.navigate(ROUTE_DEBTS) }
+                        onOpenDebts = { navController.navigate(ROUTE_DEBTS) },
+                        onOpenEmi = { navController.navigate(ROUTE_EMI) }
                     )
                 }
 
@@ -242,6 +245,14 @@ fun AppRoot() {
                     DebtsScreen(
                         symbol = symbol,
                         viewModel = debtsViewModel,
+                        onBack = { navController.popBackStack() },
+                        onOpenEmi = { navController.navigate(ROUTE_EMI) }
+                    )
+                }
+
+                composable(ROUTE_EMI) {
+                    EmiScreen(
+                        symbol = symbol,
                         onBack = { navController.popBackStack() }
                     )
                 }

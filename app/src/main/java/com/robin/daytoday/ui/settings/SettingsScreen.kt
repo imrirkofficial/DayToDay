@@ -1,8 +1,10 @@
 package com.robin.daytoday.ui.settings
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -43,6 +46,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -76,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -106,7 +111,8 @@ fun SettingsScreen(
     onOpenBudgets: () -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenGoals: () -> Unit,
-    onOpenDebts: () -> Unit
+    onOpenDebts: () -> Unit,
+    onOpenEmi: () -> Unit
 ) {
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -125,9 +131,22 @@ fun SettingsScreen(
     val biometricEnabled by viewModel.biometricEnabled.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val lockTimeoutMs by viewModel.lockTimeoutMs.collectAsState()
+    val smsAutoEntryEnabled by viewModel.smsAutoEntryEnabled.collectAsState()
     val backupTick by viewModel.backupTick.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setSmsAutoEntryEnabled(true)
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar(s.tr("SMS permission is required for auto entry"))
+            }
+        }
+    }
 
     var showAddCategory by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<Category?>(null) }
@@ -509,6 +528,37 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onOpenEmi)
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Calculate, contentDescription = null)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                s.tr("EMI calculator"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                s.tr("Monthly installment and repayment schedule"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = s.tr("EMI calculator")
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(2.dp))
                 SectionTitle(s.tr("Automation"))
@@ -540,6 +590,53 @@ fun SettingsScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = s.tr("Open recurring transactions")
+                        )
+                    }
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Sms, contentDescription = null)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                s.tr("SMS auto entry"),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                s.tr("Bank & mobile banking alerts become entries; everything stays on this phone"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = smsAutoEntryEnabled,
+                            onCheckedChange = { enabled ->
+                                if (!enabled) {
+                                    viewModel.setSmsAutoEntryEnabled(false)
+                                } else if (
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECEIVE_SMS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    viewModel.setSmsAutoEntryEnabled(true)
+                                } else {
+                                    smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
+                                }
+                            }
                         )
                     }
                 }
@@ -779,7 +876,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v2.0.0",
+                    "Day to Day \u2022 v2.1.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

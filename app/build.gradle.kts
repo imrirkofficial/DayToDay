@@ -13,8 +13,8 @@ android {
         applicationId = "com.robin.daytoday"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.0.0"
+        versionCode = 8
+        versionName = "2.1.0"
     }
 
     buildTypes {
@@ -69,4 +69,5 @@ dependencies {
     ksp("androidx.room:room-compiler:2.7.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
