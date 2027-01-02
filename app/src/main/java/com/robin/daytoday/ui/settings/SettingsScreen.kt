@@ -833,7 +833,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v2.1.1",
+                    "Day to Day \u2022 v2.1.2",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

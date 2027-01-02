@@ -414,6 +414,7 @@ private val bengaliText: Map<String, String> = mapOf(
     "Recently deleted" to "সম্প্রতি মুছে ফেলা",
     "Delete all transactions" to "সব লেনদেন মুছুন",
     "Categories" to "ক্যাটাগরি",
+    "Choose category" to "ক্যাটাগরি বাছুন",
     "default" to "ডিফল্ট",
     "Add category" to "নতুন ক্যাটাগরি",
     "Search categories" to "ক্যাটাগরি খুঁজুন",

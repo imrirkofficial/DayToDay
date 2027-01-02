@@ -82,6 +82,7 @@ fun EntryScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showReceiptPreview by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
     val receiptLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -206,18 +207,10 @@ fun EntryScreen(
 
             Text(s.tr("Category"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                state.categories.forEach { category ->
-                    FilterChip(
-                        selected = state.categoryId == category.id,
-                        onClick = { viewModel.onCategorySelect(category.id) },
-                        label = { Text("${category.emoji}  ${category.name}") }
-                    )
-                }
-            }
+            CategoryPickerField(
+                category = state.categories.firstOrNull { it.id == state.categoryId },
+                onClick = { showCategoryPicker = true }
+            )
 
             OutlinedButton(
                 onClick = { showDatePicker = true },
@@ -378,6 +371,18 @@ fun EntryScreen(
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showCategoryPicker) {
+        CategoryPickerSheet(
+            categories = state.categories,
+            selectedId = state.categoryId,
+            onSelect = { category ->
+                viewModel.onCategorySelect(category.id)
+                showCategoryPicker = false
+            },
+            onDismiss = { showCategoryPicker = false }
+        )
     }
 
     if (showDatePicker) {

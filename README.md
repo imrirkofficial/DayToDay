@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v2.1.1**.
+were taken from any third-party app. Current release: **v2.1.2**.
 
 ## Stack
 
@@ -151,6 +151,9 @@ were taken from any third-party app. Current release: **v2.1.1**.
   sent anywhere; entries land in the default account for today's date
 
 ### Category management
+- **Entry screen category picker** — the add/edit income or expense form shows
+  the selected category in a single compact row; tapping it opens a searchable
+  bottom sheet instead of listing every category as chips at once
 - **Settings → Categories** opens a dedicated category screen with a search
   box, category count and compact single-line rows, so a long category list no
   longer stretches the Settings page
@@ -226,7 +229,7 @@ app/src/main/java/com/robin/daytoday/
 │   ├── UiMessenger.kt      Shared snackbar/Undo events
 │   ├── components/         Donut chart (Compose canvas)
 │   ├── home/               Summary, budget cards, category budgets, list
-│   ├── entry/              Add / edit expense or income (account chips)
+│   ├── entry/              Add / edit expense or income (account chips, category picker)
 │   ├── accounts/           Account balances, add/edit/delete, transfers
 │   ├── budgets/            Monthly + per-category budgets and progress
 │   ├── categories/         Searchable category manager (add/edit/merge/delete)
