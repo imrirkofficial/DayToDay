@@ -1,10 +1,28 @@
 package com.robin.daytoday.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -23,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -156,25 +175,64 @@ fun AppRoot() {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (showBottomBar) {
-                    NavigationBar {
-                        tabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    if (currentRoute != tab.route) {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
+                Column {
+                    AnimatedVisibility(
+                        visible = showBottomBar && currentRoute == ROUTE_HOME,
+                        enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { it / 2 },
+                        exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it / 2 }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)
+                        ) {
+                            Button(
+                                onClick = { navController.navigate("$ROUTE_ENTRY?type=expense") },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = CircleShape
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = strings.tr("Add expense"),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                            }
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = showBottomBar,
+                        enter = slideInVertically(tween(280)) { it } + fadeIn(tween(200)),
+                        exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160))
+                    ) {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            tonalElevation = 0.dp
+                        ) {
+                            tabs.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = currentRoute == tab.route,
+                                    onClick = {
+                                        if (currentRoute != tab.route) {
+                                            navController.navigate(tab.route) {
+                                                popUpTo(navController.graph.findStartDestination().id) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
                                         }
-                                    }
-                                },
-                                icon = tab.icon,
-                                label = { Text(tab.label) }
-                            )
+                                    },
+                                    icon = tab.icon,
+                                    label = { Text(tab.label) }
+                                )
+                            }
                         }
                     }
                 }
@@ -183,7 +241,19 @@ fun AppRoot() {
             NavHost(
                 navController = navController,
                 startDestination = ROUTE_HOME,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
+                enterTransition = {
+                    fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 12 }
+                },
+                exitTransition = {
+                    fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { -it / 18 }
+                },
+                popEnterTransition = {
+                    fadeIn(tween(240)) + slideInHorizontally(tween(300)) { -it / 12 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(180)) + slideOutHorizontally(tween(260)) { it / 18 }
+                }
             ) {
                 composable(ROUTE_HOME) {
                     val homeViewModel: HomeViewModel = viewModel(
@@ -192,7 +262,6 @@ fun AppRoot() {
                     HomeScreen(
                         symbol = symbol,
                         viewModel = homeViewModel,
-                        onAddClick = { navController.navigate("$ROUTE_ENTRY?type=expense") },
                         onExpenseClick = { id -> navController.navigate("$ROUTE_ENTRY?id=$id") },
                         onSearchClick = { navController.navigate(ROUTE_SEARCH) },
                         onBudgetClick = { navController.navigate(ROUTE_BUDGETS) },

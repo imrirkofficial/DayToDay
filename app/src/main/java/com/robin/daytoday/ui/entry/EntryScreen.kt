@@ -8,22 +8,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -38,10 +41,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,15 +57,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.appContainer
 import com.robin.daytoday.ui.UiMessenger
+import com.robin.daytoday.ui.components.ScreenTopBar
 import com.robin.daytoday.util.LocalStrings
 import com.robin.daytoday.util.ReceiptStore
 import kotlinx.coroutines.launch
@@ -108,34 +115,25 @@ fun EntryScreen(
         }
     }
 
+    val title = when {
+        state.isEditing && state.isIncome -> s.tr("Edit income")
+        state.isEditing -> s.tr("Edit expense")
+        state.isIncome -> s.tr("New income")
+        else -> s.tr("New expense")
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when {
-                            state.isEditing && state.isIncome -> s.tr("Edit income")
-                            state.isEditing -> s.tr("Edit expense")
-                            state.isIncome -> s.tr("New income")
-                            else -> s.tr("New expense")
-                        }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.tr("Back"))
-                    }
-                },
+            ScreenTopBar(
+                title = title,
+                onBack = onBack,
                 actions = {
                     if (state.isEditing) {
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(Icons.Default.Delete, contentDescription = s.tr("Delete"))
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -144,45 +142,52 @@ fun EntryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
             Card(
+                modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                shape = MaterialTheme.shapes.extraLarge
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                     Text(
                         s.tr("Amount"),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                     )
+                    Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = symbol,
-                            fontSize = 30.sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        Spacer(Modifier.fillMaxWidth(0.02f))
-                        androidx.compose.foundation.text.BasicTextField(
+                        Spacer(Modifier.width(10.dp))
+                        BasicTextField(
                             value = state.amountText,
                             onValueChange = viewModel::onAmountChange,
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                            textStyle = MaterialTheme.typography.displaySmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             ),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.onPrimaryContainer),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
                             decorationBox = { inner ->
                                 if (state.amountText.isEmpty()) {
                                     Text(
                                         if (s.bengali) "০.০০" else "0.00",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)
+                                        style = MaterialTheme.typography.displaySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            .copy(alpha = 0.4f)
                                     )
                                 }
                                 inner()
@@ -192,21 +197,42 @@ fun EntryScreen(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+            val segmentColors = SegmentedButtonDefaults.colors(
+                activeContainerColor = MaterialTheme.colorScheme.primary,
+                activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                inactiveContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
                     selected = !state.isIncome,
                     onClick = { viewModel.onTypeChange(false) },
-                    label = { Text(s.tr("Expense")) }
-                )
-                FilterChip(
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    colors = segmentColors,
+                    icon = {}
+                ) {
+                    Text(
+                        s.tr("Expense"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                SegmentedButton(
                     selected = state.isIncome,
                     onClick = { viewModel.onTypeChange(true) },
-                    label = { Text(s.tr("Income")) }
-                )
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    colors = segmentColors,
+                    icon = {}
+                ) {
+                    Text(
+                        s.tr("Income"),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
-            Text(s.tr("Category"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-
+            FormSectionLabel(s.tr("Category"))
             CategoryPickerField(
                 category = state.categories.firstOrNull { it.id == state.categoryId },
                 onClick = { showCategoryPicker = true }
@@ -214,11 +240,21 @@ fun EntryScreen(
 
             OutlinedButton(
                 onClick = { showDatePicker = true },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp)
             ) {
                 Icon(Icons.Default.CalendarMonth, contentDescription = null)
-                Spacer(Modifier.fillMaxWidth(0.03f))
-                Text(s.dateFull(state.date))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    s.dateFull(state.date),
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Start,
+                    style = MaterialTheme.typography.bodyLarge
+                )
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = null)
             }
 
             OutlinedTextField(
@@ -226,6 +262,7 @@ fun EntryScreen(
                 onValueChange = viewModel::onNoteChange,
                 label = { Text(s.tr("Purpose / note (optional)")) },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
                 singleLine = false,
                 maxLines = 3
             )
@@ -235,15 +272,12 @@ fun EntryScreen(
                 onValueChange = viewModel::onDescriptionChange,
                 label = { Text(s.tr("Details (optional)")) },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
                 singleLine = false,
                 maxLines = 4
             )
 
-            Text(
-                s.tr("Account"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
+            FormSectionLabel(s.tr("Account"))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -257,11 +291,7 @@ fun EntryScreen(
                 }
             }
 
-            Text(
-                s.tr("Receipt photo (optional)"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
-            )
+            FormSectionLabel(s.tr("Receipt photo (optional)"))
             if (state.receiptPath.isNotBlank()) {
                 val bitmap = remember(state.receiptPath) {
                     ReceiptStore.decode(context, state.receiptPath)
@@ -295,7 +325,8 @@ fun EntryScreen(
                 ) {
                     OutlinedButton(
                         onClick = { receiptLauncher.launch("image/*") },
-                        enabled = !state.receiptBusy
+                        enabled = !state.receiptBusy,
+                        shape = RoundedCornerShape(14.dp)
                     ) {
                         Icon(Icons.Default.AddAPhoto, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -322,7 +353,10 @@ fun EntryScreen(
             } else {
                 OutlinedButton(
                     onClick = { receiptLauncher.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
                     enabled = !state.receiptBusy
                 ) {
                     Icon(Icons.Default.AddAPhoto, contentDescription = null)
@@ -357,7 +391,8 @@ fun EntryScreen(
                 onClick = viewModel::save,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(54.dp),
+                shape = RoundedCornerShape(16.dp),
                 enabled = !state.loading
             ) {
                 Text(
@@ -365,7 +400,9 @@ fun EntryScreen(
                         state.isEditing -> s.tr("Save changes")
                         state.isIncome -> s.tr("Add income")
                         else -> s.tr("Add expense")
-                    }
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
 
@@ -450,13 +487,23 @@ fun EntryScreen(
                 TextButton(onClick = {
                     showDeleteConfirm = false
                     viewModel.delete()
-                }) { Text(s.tr("Delete")) }
+                }) { Text(s.tr("Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) { Text(s.tr("Cancel")) }
             }
         )
     }
+}
+
+@Composable
+private fun FormSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 0.dp)
+    )
 }
 
 /** Kept for previews/tests that need a plain default date. */

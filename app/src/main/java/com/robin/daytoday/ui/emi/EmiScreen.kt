@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,21 +90,23 @@ fun EmiScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primary
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
-                    shape = RoundedCornerShape(24.dp)
+                    shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             s.tr("Monthly EMI"),
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(
                             result?.let { s.money(it.monthlyEmiMinor, symbol) } ?: "\u2014",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.displaySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (result != null) {
                             Spacer(Modifier.height(10.dp))

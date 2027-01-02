@@ -1,13 +1,19 @@
 package com.robin.daytoday.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -38,7 +45,12 @@ fun DonutChart(
     gapDegrees: Float = 1.5f
 ) {
     val total = slices.sumOf { it.value.toDouble() }.toFloat()
-    val background = MaterialTheme.colorScheme.surfaceVariant
+    val background = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(slices) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+    }
 
     Box(
         modifier = modifier.size(diameter),
@@ -68,8 +80,8 @@ fun DonutChart(
             val sweepTotal = 360f
             slices.forEach { slice ->
                 val rawSweep = (slice.value / total) * sweepTotal
-                // Keep a hairline gap between slices, but never below zero.
-                val sweep = if (slices.size > 1) (rawSweep - gapDegrees).coerceAtLeast(0f) else 360f
+                val sweep = (if (slices.size > 1) (rawSweep - gapDegrees) else 360f)
+                    .coerceAtLeast(0f) * progress.value
                 drawArc(
                     color = slice.color,
                     startAngle = startAngle,
@@ -79,20 +91,30 @@ fun DonutChart(
                     size = arcSize,
                     style = strokeStyle
                 )
-                startAngle += rawSweep
+                startAngle += rawSweep * progress.value
             }
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
             Text(
                 text = centerValue,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                style = if (centerValue.length > 8) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = centerTitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }

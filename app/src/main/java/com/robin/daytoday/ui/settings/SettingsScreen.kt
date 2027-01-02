@@ -83,6 +83,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.robin.daytoday.MainActivity
 import com.robin.daytoday.ThemeMode
+import com.robin.daytoday.ui.components.IconBadge
+import com.robin.daytoday.ui.components.ScreenTopBar
 import com.robin.daytoday.util.AppLanguage
 import com.robin.daytoday.util.AutoBackupManager
 import com.robin.daytoday.util.LocalStrings
@@ -199,12 +201,7 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(s.tr("Settings"), fontWeight = FontWeight.SemiBold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+            ScreenTopBar(title = s.tr("Settings"))
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
@@ -228,7 +225,7 @@ fun SettingsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Savings, contentDescription = null)
+                        IconBadge(Icons.Default.Savings)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -260,7 +257,7 @@ fun SettingsScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.PieChart, contentDescription = null)
+                        IconBadge(Icons.Default.PieChart)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -342,7 +339,7 @@ fun SettingsScreen(
                 ) {
                     Column {
                         SettingRow(
-                            icon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.Lock) },
                             title = s.tr("App lock"),
                             subtitle = if (hasPin) {
                                 s.tr("PIN protects the app when opened")
@@ -383,7 +380,7 @@ fun SettingsScreen(
                                 .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Timer, contentDescription = null)
+                            IconBadge(Icons.Default.Timer)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -436,7 +433,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null)
+                        IconBadge(Icons.Default.AccountBalanceWallet)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("Accounts & transfers"),
@@ -470,7 +467,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Flag, contentDescription = null)
+                        IconBadge(Icons.Default.Flag)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("Savings goals"),
@@ -501,7 +498,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.AccountBalance, contentDescription = null)
+                        IconBadge(Icons.Default.AccountBalance)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("Debts & lending"),
@@ -532,7 +529,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Calculate, contentDescription = null)
+                        IconBadge(Icons.Default.Calculate)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("EMI calculator"),
@@ -566,7 +563,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Repeat, contentDescription = null)
+                        IconBadge(Icons.Default.Repeat)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("Recurring transactions"),
@@ -596,7 +593,7 @@ fun SettingsScreen(
                             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Sms, contentDescription = null)
+                        IconBadge(Icons.Default.Sms)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -641,7 +638,7 @@ fun SettingsScreen(
                 ) {
                     Column {
                         SettingRow(
-                            icon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.UploadFile) },
                             title = s.tr("Import Day to Day Expenses CSV"),
                             subtitle = s.tr(
                                 "Categories auto-created; re-importing same file is skipped"
@@ -650,20 +647,20 @@ fun SettingsScreen(
                             onAction = { importLauncher.launch(arrayOf("*/*")) }
                         )
                         SettingRow(
-                            icon = { Icon(Icons.Default.FileDownload, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.FileDownload) },
                             title = s.tr("Export transactions as CSV"),
                             actionLabel = s.tr("Export"),
                             onAction = { viewModel.exportCsv(context) }
                         )
                         SettingRow(
-                            icon = { Icon(Icons.Default.CloudUpload, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.CloudUpload) },
                             title = s.tr("Backup database"),
                             subtitle = s.tr("Save to Drive, SD card or storage"),
                             actionLabel = s.tr("Backup"),
                             onAction = { backupLauncher.launch(backupFileName) }
                         )
                         SettingRow(
-                            icon = { Icon(Icons.Default.Restore, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.Restore) },
                             title = s.tr("Restore from backup"),
                             subtitle = s.tr("App restarts after restoring"),
                             actionLabel = s.tr("Restore"),
@@ -674,7 +671,7 @@ fun SettingsScreen(
                             }
                         )
                         SettingRow(
-                            icon = { Icon(Icons.Default.DeleteSweep, contentDescription = null) },
+                            icon = { IconBadge(Icons.Default.DeleteSweep) },
                             title = s.tr("Recently deleted"),
                             subtitle = if (trashCount > 0) {
                                 "${s.entriesCount(trashCount)} \u2022 ${s.tr("Keep entries for 7 days")}"
@@ -690,10 +687,10 @@ fun SettingsScreen(
                         )
                         SettingRow(
                             icon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
+                                IconBadge(
+                                    icon = Icons.Default.Delete,
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.error
                                 )
                             },
                             title = s.tr("Delete all transactions"),
@@ -719,7 +716,7 @@ fun SettingsScreen(
                                 .padding(start = 16.dp, top = 12.dp, bottom = 8.dp, end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Backup, contentDescription = null)
+                            IconBadge(Icons.Default.Backup)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -811,7 +808,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Category, contentDescription = null)
+                        IconBadge(Icons.Default.Category)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 s.tr("Categories"),
@@ -833,7 +830,7 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Day to Day \u2022 v2.1.2",
+                    "Day to Day \u2022 v2.2.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1086,8 +1083,9 @@ private fun SettingRow(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 6.dp)
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, start = 2.dp)
     )
 }

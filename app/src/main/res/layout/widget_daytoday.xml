@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Day to Day"
-            android:textColor="#CCFFFFFF"
+            android:textColor="#D9FFFFFF"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -27,7 +27,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ব্যালেন্স"
-            android:textColor="#CCFFFFFF"
+            android:textColor="#D9FFFFFF"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -56,7 +56,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:text="আয় +৳০.০০"
-            android:textColor="#D7F5E5"
+            android:textColor="#C8F2DD"
             android:textSize="12sp" />
 
         <TextView
@@ -67,7 +67,7 @@
             android:gravity="end"
             android:maxLines="1"
             android:text="ব্যয় ৳০.০০"
-            android:textColor="#FFE0E0"
+            android:textColor="#FFD8D2"
             android:textSize="12sp" />
     </LinearLayout>
 

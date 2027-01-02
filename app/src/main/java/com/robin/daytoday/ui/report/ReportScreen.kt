@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.robin.daytoday.util.LocalStrings
@@ -111,31 +112,35 @@ fun ReportScreen(
 
             if (data != null) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(22.dp)
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
                             s.tr("Net balance"),
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                             style = MaterialTheme.typography.labelMedium
                         )
                         Text(
                             s.moneySigned(data.totalNetMinor, state.symbol),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.displaySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             "${s.incomePlus(s.money(data.totalIncomeMinor, state.symbol))}  \u2022  " +
                                 s.expenseAmount(s.money(data.totalExpenseMinor, state.symbol)),
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             s.entriesCount(data.totalCount),
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                             style = MaterialTheme.typography.labelSmall
                         )
                     }

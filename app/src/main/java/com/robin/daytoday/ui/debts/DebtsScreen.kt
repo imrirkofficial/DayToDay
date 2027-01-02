@@ -149,35 +149,36 @@ fun DebtsScreen(
             item {
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primary
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
-                    shape = RoundedCornerShape(24.dp)
+                    shape = MaterialTheme.shapes.extraLarge
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     s.tr("To receive"),
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 Text(
                                     s.money(state.receivableMinor, symbol),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    fontSize = 24.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     s.tr("To repay"),
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 Text(
                                     s.money(state.payableMinor, symbol),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    fontSize = 24.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                             }

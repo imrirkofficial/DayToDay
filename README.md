@@ -4,7 +4,7 @@ A small, offline-first daily expense and income tracker for Android — in
 Bengali (default) or English.
 
 **Status:** original code written from scratch. No code, assets or resource files
-were taken from any third-party app. Current release: **v2.1.2**.
+were taken from any third-party app. Current release: **v2.2.0**.
 
 ## Stack
 
@@ -263,7 +263,19 @@ happens in `util/Money.kt`.
 
 **Charts** — the donut is drawn with `Canvas` in `ui/components/DonutChart.kt`.
 A charting dependency was not worth adding for one visual; the file is ~80 lines
-and follows the Material colour scheme.
+and follows the Material colour scheme. The donut, trend bars, daily bars,
+progress bars and bottom navigation animate into place with Compose's animation
+APIs; no third-party chart or animation library is used.
+
+**Design system (v2.2.0)** — `ui/theme/Theme.kt` defines a full Material 3
+`Typography` scale tuned for Bengali and English, rounded `Shapes`, refined
+light/dark `ColorScheme` (a calm deep-green `primaryContainer` hero card in dark
+mode, explicit `surfaceContainer*` tones) and semantic income / expense /
+warning roles via `LocalSemanticColors`. Shared building blocks live in
+`ui/components/Ui.kt`: `AppCard`, `ScreenTopBar`, `IconBadge`,
+`CategoryAvatar`, `EmptyState`, `AnimatedProgressBar`, `SectionHeader` and
+`AppStatus`. Screens use the 4/8/12/16/20/24 spacing rhythm and a single
+top-bar style, and navigation uses fade + slide transitions.
 
 **Recurring entries** — `ExpenseRepository.materializeRecurring()` is idempotent.
 It advances `lastAddedEpochDay` after inserting, so app restarts never duplicate
